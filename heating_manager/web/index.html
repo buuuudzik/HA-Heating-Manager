@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Heating Manager</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
@@ -24,25 +25,46 @@
     <symbol id="icon-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"></path></symbol>
     <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3h.01M10.3 4.9 3.2 18a1 1 0 0 0 .9 1.5h15.8a1 1 0 0 0 .9-1.5L13.7 4.9a2 2 0 0 0-3.4 0z"></path></symbol>
   </svg>
-  <main>
-    <header>
-      <h1><svg class="icon" aria-hidden="true"><use href="#icon-radiator"></use></svg> Heating Manager</h1>
-      <p class="connection" role="status"><svg class="icon" aria-hidden="true" id="connection-icon"><use href="#icon-clock"></use></svg> <span id="connection">Łączenie z aplikacją…</span></p>
-    </header>
-    <nav aria-label="Widoki Heating Manager">
-      <button data-view="schedule" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-schedule"></use></svg> Harmonogram</button>
-      <button data-view="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
-      <button data-view="calibration" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-calibration"></use></svg> Kalibracja</button>
-      <button data-view="diagnostics" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
-      <button data-view="widgets" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Widżety</button>
-      <button data-view="settings" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
-    </nav>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./">
+        <span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#icon-radiator"></use></svg></span>
+        Heating Manager
+      </a>
+      <div id="connection-status" class="connection-status" data-state="loading" role="status">
+        <span class="connection-icon"><svg class="icon" aria-hidden="true" id="connection-icon"><use href="#icon-clock"></use></svg></span>
+        <span id="connection" class="connection-label">Łączenie z aplikacją…</span>
+      </div>
+      <nav aria-label="Widoki Heating Manager">
+        <button data-view="schedule" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-schedule"></use></svg> Harmonogram</button>
+        <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
+        <button data-view="calibration"><svg class="icon" aria-hidden="true"><use href="#icon-calibration"></use></svg> Kalibracja</button>
+        <button data-view="diagnostics"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
+        <button data-view="widgets"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Widżety</button>
+        <div class="nav-end">
+          <button data-view="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <div class="overview-bar">
+    <div class="overview">
+      <h1 id="page-title">Sterowanie ogrzewaniem</h1>
+      <div class="overview-status" id="overview-status" hidden>
+        <span class="pill" id="overview-automation"></span>
+        <span class="pill" id="overview-mode"></span>
+        <span class="pill" id="overview-zones"></span>
+        <span class="pill" id="overview-calibration"></span>
+      </div>
+    </div>
+  </div>
+  <main id="main-view" aria-labelledby="page-title">
     <p id="message" aria-live="polite" hidden></p>
     <section id="schedule"></section>
     <section id="history" hidden></section>
     <section id="diagnostics" hidden></section>
     <section id="calibration" hidden>
-      <div class="settings">
+      <div class="panel calibration-panel">
         <h2>Kalibracja głowic</h2>
         <p>Dodaj każdą głowicę osobno. Kilka głowic może korzystać z jednego czujnika temperatury. Kalibracja działa niezależnie od harmonogramu.</p>
         <p id="calibration-message" role="status" hidden></p>
@@ -100,7 +122,7 @@
       </div>
     </section>
     <section id="widgets" hidden>
-      <div class="settings widgets">
+      <div class="panel widgets">
         <h2>Widżety Home Assistant</h2>
         <ol class="widget-steps">
           <li><h3>Zainstaluj pliki</h3>
@@ -155,108 +177,115 @@
       </div>
     </section>
     <section id="settings" hidden>
-      <div class="settings">
-        <details id="zone-settings">
-        <summary>Strefy i encje</summary>
-        <p>Wybierz głowice harmonogramu i czujniki. Kalibrację każdej głowicy ustawisz w zakładce Kalibracja.</p>
-        <button id="reload-zone-config" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Odśwież strefy i podpowiedzi</button>
-        <p id="zone-message" role="status" hidden></p>
-        <form id="outdoor-form">
-          <div class="field">
-            <label for="outdoor-entity">Temperatura zewnętrzna</label>
-            <div class="entity-input">
-              <input id="outdoor-entity" name="outdoor" list="temperature-entities" aria-describedby="outdoor-help" autocomplete="off">
-              <button type="button" data-helper="temperature" data-target="outdoor-entity"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
-            </div>
-            <small id="outdoor-help">Źródło temperatury na wykresach i w sugestiach zmiany trybu. Wybierz czujnik temperatury lub pomocnik liczbowy z jednostką °C albo °F. Pozostaw puste, jeśli aplikacja ma działać bez pomiaru na zewnątrz.</small>
+      <div class="settings-grid">
+        <section class="panel settings-control">
+          <h2><svg class="icon" aria-hidden="true"><use href="#icon-radiator"></use></svg> Sterowanie</h2>
+          <div class="control-block">
+            <label class="check"><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
+            <small>Włącz wysyłanie nastaw z harmonogramu do głowic. Kalibracja ma własny przełącznik w zakładce Kalibracja.</small>
           </div>
-          <button type="submit">Zapisz czujnik zewnętrzny</button>
-        </form>
-        <div class="field">
-          <label for="zone-picker">Wybierz strefę</label>
-          <select id="zone-picker" aria-describedby="zone-picker-help"></select>
-          <small id="zone-picker-help">Każda strefa ma własną głowicę i tygodniowy harmonogram. Wybierz istniejącą strefę lub użyj opcji „Nowa strefa”.</small>
-        </div>
-        <form id="zone-form">
-          <div class="field">
-            <label for="zone-name">Nazwa strefy</label>
-            <input id="zone-name" name="name" required maxlength="100" aria-describedby="zone-name-help">
-            <small id="zone-name-help">Nazwa pomieszczenia widoczna na wykresach i kartach, np. „Biuro”. Zmiana nazwy zachowuje dotychczasowy harmonogram strefy.</small>
+        </section>
+        <section class="panel settings-backup">
+          <h2><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Konfiguracja i kopie</h2>
+          <div class="actions">
+            <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>
+            <button id="migrate" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Importuj z encji Node-RED</button>
           </div>
-          <div class="field">
-            <label for="zone-climate">Głowica lub termostat</label>
-            <input id="zone-climate" name="climate" list="climate-entities" required aria-describedby="zone-climate-help" autocomplete="off">
-            <small id="zone-climate-help">Encja <code>climate.*</code> sterująca ogrzewaniem strefy. Aplikacja odczytuje z niej nastawę i stan, a po włączeniu automatyki wysyła jej polecenia. Każda głowica może należeć do jednej strefy.</small>
+          <div id="backup-lock" class="backup-lock" hidden>
+            <p id="backup-lock-reason" role="status"></p>
+            <button id="backup-pause" type="button" hidden>Wstrzymaj automatykę</button>
           </div>
-          <div class="field">
-            <label for="zone-temperature">Temperatura pomieszczenia</label>
-            <div class="entity-input">
-              <input id="zone-temperature" name="temperature" list="temperature-entities" aria-describedby="zone-temperature-help" autocomplete="off">
-              <button type="button" data-helper="temperature" data-target="zone-temperature"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
-            </div>
-            <small id="zone-temperature-help">Zewnętrzny wobec głowicy odczyt z pomieszczenia. Zasila wykres temperatury i może służyć jako punkt odniesienia do kalibracji. Puste pole pozostawia strefę bez osobnego odczytu pomieszczenia.</small>
+          <div id="backup-drop" class="backup-drop" data-disabled="true">
+            <button id="import" type="button" aria-describedby="backup-drop-label" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Wybierz plik JSON</button>
+            <span id="backup-drop-label">Lub upuść tutaj kopię Heating Manager (.json)</span>
+            <input id="file" type="file" accept=".json,application/json" hidden>
           </div>
-          <div class="field">
-            <label for="zone-valve">Odczyt zaworu</label>
-            <div class="entity-input">
-              <input id="zone-valve" name="valve" list="valve-entities" aria-describedby="zone-valve-help" autocomplete="off">
-              <button type="button" data-helper="percentage" data-target="zone-valve"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
-            </div>
-            <small id="zone-valve-help">Opcjonalny procent otwarcia zaworu lub zapotrzebowania na ciepło. Trafia do podglądu i analizy zbiorczej. Wybierz źródło ze skalą od 0 do 100%.</small>
-          </div>
-          <div class="field">
-            <label for="zone-valve-kind">Rodzaj odczytu zaworu</label>
-            <select id="zone-valve-kind" name="valveKind" aria-describedby="zone-valve-kind-help">
-              <option value="position">Pozycja zaworu</option>
-              <option value="heating_demand">Zapotrzebowanie na ciepło (PI heating demand)</option>
-            </select>
-            <small id="zone-valve-kind-help">Pozycja opisuje otwarcie zaworu, a zapotrzebowanie określa żądanie grzania wyliczone przez regulator. Wybór określa, w której grupie pojawi się odczyt w analizie.</small>
-          </div>
-          <button type="submit">Zapisz strefę</button>
-          <small>Temperatury trybów i grupy dni ustawisz przez edycję strefy w zakładce Harmonogram.</small>
-        </form>
-        <datalist id="climate-entities"></datalist>
-        <datalist id="temperature-entities"></datalist>
-        <datalist id="valve-entities"></datalist>
-        <datalist id="calibration-entities"></datalist>
-        <dialog id="helper-dialog">
-          <form id="helper-form">
-            <h2>Nowy pomocnik liczbowy</h2>
-            <p>Home Assistant utworzy encję <code>input_number.*</code>. Wartość zmieniasz ręcznie w Home Assistant lub przez własną automatykę.</p>
+        </section>
+        <details id="zone-settings" class="panel">
+          <summary>Strefy i encje</summary>
+          <p>Wybierz głowice harmonogramu i czujniki. Kalibrację każdej głowicy ustawisz w zakładce Kalibracja.</p>
+          <button id="reload-zone-config" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Odśwież strefy i podpowiedzi</button>
+          <p id="zone-message" role="status" hidden></p>
+          <form id="outdoor-form">
             <div class="field">
-              <label for="helper-name">Nazwa pomocnika</label>
-              <input id="helper-name" name="name" required maxlength="100" aria-describedby="helper-name-help">
-              <small id="helper-name-help">Home Assistant pokaże tę nazwę w ustawieniach i użyje jej do wyznaczenia identyfikatora encji.</small>
+              <label for="outdoor-entity">Temperatura zewnętrzna</label>
+              <div class="entity-input">
+                <input id="outdoor-entity" name="outdoor" list="temperature-entities" aria-describedby="outdoor-help" autocomplete="off">
+                <button type="button" data-helper="temperature" data-target="outdoor-entity"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+              </div>
+              <small id="outdoor-help">Źródło temperatury na wykresach i w sugestiach zmiany trybu. Wybierz czujnik temperatury lub pomocnik liczbowy z jednostką °C albo °F. Pozostaw puste, jeśli aplikacja ma działać bez pomiaru na zewnątrz.</small>
             </div>
-            <div class="field">
-              <label for="helper-value">Wartość początkowa</label>
-              <input id="helper-value" name="value" type="number" required aria-describedby="helper-value-help">
-              <small id="helper-value-help"></small>
-            </div>
-            <p id="helper-message" role="status" hidden></p>
-            <div class="actions">
-              <button type="submit">Utwórz i wstaw encję</button>
-              <button type="button" id="helper-cancel">Anuluj</button>
-            </div>
+            <button type="submit">Zapisz czujnik zewnętrzny</button>
           </form>
-        </dialog>
+          <div class="field">
+            <label for="zone-picker">Wybierz strefę</label>
+            <select id="zone-picker" aria-describedby="zone-picker-help"></select>
+            <small id="zone-picker-help">Każda strefa ma własną głowicę i tygodniowy harmonogram. Wybierz istniejącą strefę lub użyj opcji „Nowa strefa”.</small>
+          </div>
+          <form id="zone-form">
+            <div class="field">
+              <label for="zone-name">Nazwa strefy</label>
+              <input id="zone-name" name="name" required maxlength="100" aria-describedby="zone-name-help">
+              <small id="zone-name-help">Nazwa pomieszczenia widoczna na wykresach i kartach, np. „Biuro”. Zmiana nazwy zachowuje dotychczasowy harmonogram strefy.</small>
+            </div>
+            <div class="field">
+              <label for="zone-climate">Głowica lub termostat</label>
+              <input id="zone-climate" name="climate" list="climate-entities" required aria-describedby="zone-climate-help" autocomplete="off">
+              <small id="zone-climate-help">Encja <code>climate.*</code> sterująca ogrzewaniem strefy. Aplikacja odczytuje z niej nastawę i stan, a po włączeniu automatyki wysyła jej polecenia. Każda głowica może należeć do jednej strefy.</small>
+            </div>
+            <div class="field">
+              <label for="zone-temperature">Temperatura pomieszczenia</label>
+              <div class="entity-input">
+                <input id="zone-temperature" name="temperature" list="temperature-entities" aria-describedby="zone-temperature-help" autocomplete="off">
+                <button type="button" data-helper="temperature" data-target="zone-temperature"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+              </div>
+              <small id="zone-temperature-help">Zewnętrzny wobec głowicy odczyt z pomieszczenia. Zasila wykres temperatury i może służyć jako punkt odniesienia do kalibracji. Puste pole pozostawia strefę bez osobnego odczytu pomieszczenia.</small>
+            </div>
+            <div class="field">
+              <label for="zone-valve">Odczyt zaworu</label>
+              <div class="entity-input">
+                <input id="zone-valve" name="valve" list="valve-entities" aria-describedby="zone-valve-help" autocomplete="off">
+                <button type="button" data-helper="percentage" data-target="zone-valve"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+              </div>
+              <small id="zone-valve-help">Opcjonalny procent otwarcia zaworu lub zapotrzebowania na ciepło. Trafia do podglądu i analizy zbiorczej. Wybierz źródło ze skalą od 0 do 100%.</small>
+            </div>
+            <div class="field">
+              <label for="zone-valve-kind">Rodzaj odczytu zaworu</label>
+              <select id="zone-valve-kind" name="valveKind" aria-describedby="zone-valve-kind-help">
+                <option value="position">Pozycja zaworu</option>
+                <option value="heating_demand">Zapotrzebowanie na ciepło (PI heating demand)</option>
+              </select>
+              <small id="zone-valve-kind-help">Pozycja opisuje otwarcie zaworu, a zapotrzebowanie określa żądanie grzania wyliczone przez regulator. Wybór określa, w której grupie pojawi się odczyt w analizie.</small>
+            </div>
+            <button type="submit">Zapisz strefę</button>
+            <small>Temperatury trybów i grupy dni ustawisz przez edycję strefy w zakładce Harmonogram.</small>
+          </form>
+          <datalist id="climate-entities"></datalist>
+          <datalist id="temperature-entities"></datalist>
+          <datalist id="valve-entities"></datalist>
+          <datalist id="calibration-entities"></datalist>
+          <dialog id="helper-dialog">
+            <form id="helper-form">
+              <h2>Nowy pomocnik liczbowy</h2>
+              <p>Home Assistant utworzy encję <code>input_number.*</code>. Wartość zmieniasz ręcznie w Home Assistant lub przez własną automatykę.</p>
+              <div class="field">
+                <label for="helper-name">Nazwa pomocnika</label>
+                <input id="helper-name" name="name" required maxlength="100" aria-describedby="helper-name-help">
+                <small id="helper-name-help">Home Assistant pokaże tę nazwę w ustawieniach i użyje jej do wyznaczenia identyfikatora encji.</small>
+              </div>
+              <div class="field">
+                <label for="helper-value">Wartość początkowa</label>
+                <input id="helper-value" name="value" type="number" required aria-describedby="helper-value-help">
+                <small id="helper-value-help"></small>
+              </div>
+              <p id="helper-message" role="status" hidden></p>
+              <div class="actions">
+                <button type="submit">Utwórz i wstaw encję</button>
+                <button type="button" id="helper-cancel">Anuluj</button>
+              </div>
+            </form>
+          </dialog>
         </details>
-        <h2>Sterowanie</h2>
-        <label><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
-        <h2>Konfiguracja i kopie</h2>
-        <div class="actions">
-          <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>
-          <button id="migrate" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Importuj z encji Node-RED</button>
-        </div>
-        <div id="backup-lock" class="backup-lock" hidden>
-          <p id="backup-lock-reason" role="status"></p>
-          <button id="backup-pause" type="button" hidden>Wstrzymaj automatykę</button>
-        </div>
-        <div id="backup-drop" class="backup-drop" data-disabled="true">
-          <button id="import" type="button" aria-describedby="backup-drop-label" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Wybierz plik JSON</button>
-          <span id="backup-drop-label">Lub upuść tutaj kopię Heating Manager (.json)</span>
-          <input id="file" type="file" accept=".json,application/json" hidden>
-        </div>
       </div>
     </section>
   </main>

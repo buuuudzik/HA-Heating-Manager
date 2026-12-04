@@ -9,7 +9,7 @@ customElements.define('ha-card',class extends HTMLElement {
     super()
     const shadow = this.attachShadow({mode:'open'})
     const style = document.createElement('style')
-    style.textContent = ':host{display:block;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px}'
+    style.textContent = ':host{display:block;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;box-shadow:0 8px 26px var(--shadow)}'
     shadow.append(style,document.createElement('slot'))
   }
 })
@@ -19,6 +19,11 @@ const tags = {
   history:'heating-manager-temperature-history-view',
   diagnostics:'heating-manager-diagnostics-view',
 }
+const titles = {
+  schedule:'Sterowanie ogrzewaniem',history:'Historia temperatur',calibration:'Kalibracja głowic',
+  diagnostics:'Diagnostyka ogrzewania',widgets:'Widżety Home Assistant',settings:'Ustawienia ogrzewania',
+}
+const modes = {off:'Wyłączone',schedule:'Harmonogram',vacation:'Wyjazd',cozy:'Komfort'}
 const get = id => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
 let state, page = 'schedule', busy = false, connectionError, writes = 0, writeVersion = 0
@@ -47,15 +52,30 @@ function notify(message) {
 }
 
 function render() {
-  get('connection').textContent = connectionError ?? (!state ? 'Łączenie z aplikacją…'
-    : state.connected ? `Połączono z Home Assistant · Strefy: ${state.zoneCount}`
-    : (state.error || 'Oczekiwanie na połączenie z Home Assistant…'))
-  get('connection-icon').dataset.status = connectionError ? 'error' : state?.connected ? 'online' : 'waiting'
+  const status = connectionError || (state && !state.connected) ? 'disconnected'
+    : state?.connected ? 'connected' : 'loading'
+  const connection = connectionError ?? (!state ? 'Łączenie z aplikacją…'
+    : state.connected ? 'Połączono z Home Assistant'
+      : (state.error || 'Oczekiwanie na połączenie z Home Assistant…'))
+  get('connection-status').dataset.state = status
+  get('connection-status').title = connection
+  if (get('connection').textContent !== connection) get('connection').textContent = connection
   get('connection-icon').querySelector('use').setAttribute('href',
-    connectionError ? '#icon-alert' : state?.connected ? '#icon-connected' : '#icon-clock')
+    status === 'connected' ? '#icon-connected' : status === 'loading' ? '#icon-clock' : '#icon-alert')
+  get('page-title').textContent = titles[page]
+  get('overview-status').hidden = !state
+  if (state) {
+    get('overview-automation').textContent = state.automation.schedule ? 'Automatyka aktywna' : 'Automatyka wstrzymana'
+    get('overview-automation').dataset.active = String(state.automation.schedule)
+    get('overview-mode').textContent = modes[state.mode] ?? state.mode
+    get('overview-zones').textContent = 'Strefy · '+state.zoneCount
+    get('overview-calibration').textContent = state.automation.calibration ? 'Kalibracja aktywna' : 'Kalibracja wstrzymana'
+    get('overview-calibration').dataset.active = String(state.automation.calibration)
+  }
   for (const button of nav) {
     const active = button.dataset.view === page
-    button.setAttribute('aria-pressed',String(active))
+    if (active) button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
     get(button.dataset.view).hidden = !active
   }
   renderZoneEditor(page === 'settings',state)
@@ -128,7 +148,9 @@ async function action(operation,data,message) {
 }
 
 for (const button of nav) button.addEventListener('click',() => {
+  if (page === button.dataset.view) return
   page = button.dataset.view
+  get('main-view').scrollTop = 0
   notify('')
   render()
 })
