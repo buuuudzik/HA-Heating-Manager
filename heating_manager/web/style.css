@@ -85,3 +85,13 @@ button:not(:disabled) .icon {color:var(--primary-color)}
 #zone-settings > summary {cursor:pointer;font-size:1.15rem;font-weight:650}
 
 .entity-input button,#reload-zone-config {display:flex;align-items:center;gap:.45em}
+
+#calibration-settings,#calibration-device {
+  display:grid;gap:12px;justify-items:start;margin:12px 0 20px;
+  padding:14px;border:1px solid var(--divider-color);border-radius:10px;
+}
+#calibration-settings details {width:100%}
+#calibration-settings details .field {margin-top:12px}
+#calibration-settings label,#calibration-device label {padding:0}
+#calibration-device .actions {margin-bottom:0}
+.entity-state {color:var(--primary-color);font-size:.875rem}

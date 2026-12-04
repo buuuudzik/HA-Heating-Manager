@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -207,6 +208,75 @@ test('suggests entities, creates a Home Assistant numeric helper and links it wi
     await assert.rejects(runtime.createHelper({kind:'percentage',name:'Valve',value:120}),/wartość/)
     assert.equal(calls.length,2)
   } finally {
+    await runtime.stop()
+    await rm(temp,{recursive:true,force:true})
+  }
+})
+
+test('calibrates multiple heads in one room while a heating command is still waiting', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-independent-'))
+  const ha = mock()
+  const send = ha.request
+  let releaseSchedule
+  let scheduleStarted
+  const started = new Promise(resolve => {scheduleStarted = resolve})
+  ha.request = (path,data) => {
+    const result = send(path,data)
+    if (path === 'services/climate/set_temperature' && data.temperature === 12) {
+      return new Promise(resolve => {
+        releaseSchedule = resolve
+        scheduleStarted()
+      })
+    }
+    return result
+  }
+  const sensor = {entity_id:'sensor.office_temperature',state:'20',attributes:{unit_of_measurement:'°C'}}
+  const devices = ['a','b','c'].map((suffix,index) => ({
+    name:'Office '+suffix,zoneKey:'office',entityId:'climate.office_'+suffix,remoteTempEntityId:sensor.entity_id,
+    calibrationEntityId:'number.offset_'+suffix,enabled:index < 2,
+  }))
+  const states = [sensor,{...thermostat,attributes:{temperature:20,current_temperature:20}},
+    ...devices.flatMap(device => [
+      {entity_id:device.entityId,state:'heat',attributes:{current_temperature:20}},
+      {entity_id:device.calibrationEntityId,state:'0',attributes:{min:-20,max:20,step:1},
+        last_changed:'2026-12-03T00:00:00Z'},
+    ]),
+  ]
+  const runtime = await createRuntime({ha,file:join(temp,'data.json'),now:() => at})
+  let mutation
+  try {
+    ha.socketSnapshot(states)
+    const update = (operation,body) => runtime.mutate(operation,{revision:runtime.view().revision,...body})
+    await update('import',{config:{...template,mode:'schedule',calibration:{zones:[]}}})
+    await update('automation',{automation:{schedule:true,calibration:false}})
+    const calibration = await update('calibration',{
+      devices,enabled:true,settings:runtime.backup().calibration.settings,
+    })
+    assert.deepEqual(Object.keys(calibration.heating.zones),['office'])
+    assert.equal(calibration.calibration['number.offset_c'].status,'disabled')
+    assert.equal(runtime.entityCatalog().find(entity => entity.id === sensor.entity_id).state,'20')
+
+    mutation = update('mode',{mode:'vacation'})
+    await Promise.race([started,delay(2500,undefined,{ref:false}).then(() => {throw new Error('Schedule command did not start')})])
+    const calibrated = new Promise(resolve => {
+      const unsubscribe = runtime.subscribe(state => {
+        if (state.calibration['number.offset_a']?.status === 'command_sent' &&
+            state.calibration['number.offset_b']?.status === 'command_sent') {
+          unsubscribe()
+          resolve()
+        }
+      })
+    })
+    ha.socketEvent({...sensor,state:'22'})
+    await Promise.race([calibrated,delay(2500,undefined,{ref:false}).then(() => {throw new Error('Independent calibration did not finish')})])
+    assert.deepEqual(ha.requests.filter(({path}) => path === 'services/number/set_value').map(({data}) => data),
+      [{entity_id:'number.offset_a',value:2},{entity_id:'number.offset_b',value:2}])
+    releaseSchedule()
+    await mutation
+    assert.equal(runtime.backup().calibration.zones.length,3)
+  } finally {
+    releaseSchedule?.()
+    await mutation?.catch(() => {})
     await runtime.stop()
     await rm(temp,{recursive:true,force:true})
   }

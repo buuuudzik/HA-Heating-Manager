@@ -14,6 +14,7 @@
     <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 3v17h18M6 15l4-5 4 3 6-7"></path></symbol>
     <symbol id="icon-diagnostics" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"></path></symbol>
     <symbol id="icon-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+    <symbol id="icon-calibration" viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v8m5-9h3m-3 4h3"></path></symbol>
     <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2 M11 4v4m-5 2v4m8 2v4"></path></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"></path></symbol>
     <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"></path></symbol>
@@ -31,6 +32,7 @@
     <nav aria-label="Widoki Heating Manager">
       <button data-view="schedule" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-schedule"></use></svg> Harmonogram</button>
       <button data-view="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
+      <button data-view="calibration" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-calibration"></use></svg> Kalibracja</button>
       <button data-view="diagnostics" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
       <button data-view="settings" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
     </nav>
@@ -38,11 +40,69 @@
     <section id="schedule"></section>
     <section id="history" hidden></section>
     <section id="diagnostics" hidden></section>
+    <section id="calibration" hidden>
+      <div class="settings">
+        <h2>Kalibracja głowic</h2>
+        <p>Dodaj każdą głowicę osobno. Kilka głowic może korzystać z jednego czujnika temperatury. Kalibracja działa niezależnie od harmonogramu.</p>
+        <p id="calibration-message" role="status" hidden></p>
+        <form id="calibration-settings">
+          <label><input id="calibration-enabled" type="checkbox" name="enabled"> Włącz proces kalibracji</label>
+          <small>Korekta jest wysyłana tylko do aktywnych głowic z listy poniżej.</small>
+          <details>
+            <summary>Częstotliwość i limity korekty</summary>
+            <div class="field"><label for="cal-interval">Minimalny odstęp między korektami (min)</label>
+              <input id="cal-interval" name="intervalMinutes" type="number" min="0.01" step="any" required aria-describedby="cal-interval-help">
+              <small id="cal-interval-help">Czas od ostatniej zmiany korekty do wyliczenia i wysłania kolejnej wartości.</small></div>
+            <div class="field"><label for="cal-retry">Odstęp między ponowieniami (s)</label>
+              <input id="cal-retry" name="retryIntervalSeconds" type="number" min="0.01" step="any" required aria-describedby="cal-retry-help">
+              <small id="cal-retry-help">Czas oczekiwania na potwierdzenie korekty przez głowicę przed ponowieniem.</small></div>
+            <div class="field"><label for="cal-attempts">Limit prób na korektę</label>
+              <input id="cal-attempts" name="maxAttempts" type="number" min="1" step="1" required aria-describedby="cal-attempts-help">
+              <small id="cal-attempts-help">Po tylu niepotwierdzonych próbach aplikacja zgłosi błąd danej korekty.</small></div>
+            <div class="field"><label for="cal-min">Minimalna korekta</label>
+              <input id="cal-min" name="minOffset" type="number" step="any" required aria-describedby="cal-min-help">
+              <small id="cal-min-help">Dolna granica dopuszczalnej korekty. Aplikacja stosuje też zakres i krok encji urządzenia.</small></div>
+            <div class="field"><label for="cal-max">Maksymalna korekta</label>
+              <input id="cal-max" name="maxOffset" type="number" step="any" required aria-describedby="cal-max-help">
+              <small id="cal-max-help">Górna granica dopuszczalnej korekty, w jednostce encji urządzenia.</small></div>
+          </details>
+          <button type="submit">Zapisz ustawienia procesu</button>
+        </form>
+        <h3>Głowice</h3>
+        <div class="field"><label for="calibration-picker">Głowica do edycji</label>
+          <select id="calibration-picker" aria-describedby="calibration-picker-help"></select>
+          <small id="calibration-picker-help">Wybierz zapisany wpis lub „Nowa głowica”.</small></div>
+        <form id="calibration-device">
+          <div class="field"><label for="cal-name">Nazwa głowicy</label>
+            <input id="cal-name" name="name" required maxlength="100" aria-describedby="cal-name-help">
+            <small id="cal-name-help">Nazwa na liście i w diagnostyce, np. „Salon – zawór przy oknie”.</small></div>
+          <div class="field"><label for="cal-zone">Strefa (opcjonalnie)</label>
+            <select id="cal-zone" name="zoneKey" aria-describedby="cal-zone-help"></select>
+            <small id="cal-zone-help">Grupuje głowice na liście. Kilka głowic może mieć tę samą strefę. Możesz wskazać głowicę, której harmonogram nie obsługuje.</small></div>
+          <div class="field"><label for="cal-climate">Encja głowicy</label>
+            <input id="cal-climate" name="entityId" list="climate-entities" required autocomplete="off" aria-describedby="cal-climate-help">
+            <small id="cal-climate-help">Encja climate, z której proces odczytuje bieżącą temperaturę głowicy.</small></div>
+          <div class="field"><label for="cal-reference">Temperatura odniesienia</label>
+            <input id="cal-reference" name="remoteTempEntityId" list="temperature-entities" required autocomplete="off" aria-describedby="cal-reference-help">
+            <small id="cal-reference-help">Czujnik w pomieszczeniu. Wartość musi być podawana w tej samej jednostce co odczyt głowicy. Możesz użyć jednego czujnika dla kilku głowic.</small></div>
+          <div class="field"><label for="cal-offset">Encja korekty</label>
+            <input id="cal-offset" name="calibrationEntityId" list="calibration-entities" required autocomplete="off" aria-describedby="cal-offset-help">
+            <small id="cal-offset-help">Encja number urządzenia, do której proces wysyła obliczoną korektę temperatury. Jedna encja korekty może występować tylko w jednym wpisie.</small></div>
+          <label><input id="cal-device-enabled" name="enabled" type="checkbox" checked> Kalibruj tę głowicę</label>
+          <small>Wyłączenie zachowuje konfigurację głowicy i wstrzymuje wysyłanie korekt dla niej.</small>
+          <div class="actions">
+            <button type="submit">Zapisz głowicę</button>
+            <button id="calibration-remove" type="button" disabled>Usuń z kalibracji</button>
+          </div>
+        </form>
+        <div id="calibration-live"></div>
+      </div>
+    </section>
     <section id="settings" hidden>
       <div class="settings">
         <details id="zone-settings">
         <summary>Strefy i encje</summary>
-        <p>Wybierz głowice, czujniki i encje kalibracji. Podpowiedzi pochodzą z Home Assistant.</p>
+        <p>Wybierz głowice harmonogramu i czujniki. Kalibrację każdej głowicy ustawisz w zakładce Kalibracja.</p>
         <button id="reload-zone-config" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Odśwież strefy i podpowiedzi</button>
         <p id="zone-message" role="status" hidden></p>
         <form id="outdoor-form">
@@ -96,19 +156,6 @@
             </select>
             <small id="zone-valve-kind-help">Pozycja opisuje otwarcie zaworu, a zapotrzebowanie określa żądanie grzania wyliczone przez regulator. Wybór określa, w której grupie pojawi się odczyt w analizie.</small>
           </div>
-          <div class="field">
-            <label for="zone-calibration">Korekta temperatury głowicy</label>
-            <input id="zone-calibration" name="calibration" list="calibration-entities" aria-describedby="zone-calibration-help" autocomplete="off">
-            <small id="zone-calibration-help">Encja <code>number.*</code> urządzenia, która zmienia jego lokalną korektę temperatury. Wybierz encję typu <code>local_temperature_calibration</code> lub jej odpowiednik. Puste pole wyłącza kalibrację tej głowicy.</small>
-          </div>
-          <div class="field">
-            <label for="zone-reference">Temperatura odniesienia do kalibracji</label>
-            <div class="entity-input">
-              <input id="zone-reference" name="reference" list="temperature-entities" aria-describedby="zone-reference-help" autocomplete="off">
-              <button type="button" data-helper="temperature" data-target="zone-reference"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
-            </div>
-            <small id="zone-reference-help">Odczyt, do którego aplikacja dopasowuje temperaturę głowicy. Możesz wskazać inny czujnik niż na wykresie. Użyj tej samej jednostki co głowica. Puste pole używa temperatury pomieszczenia, jeśli skonfigurowano korektę.</small>
-          </div>
           <button type="submit">Zapisz strefę</button>
           <small>Temperatury trybów i grupy dni ustawisz przez edycję strefy w zakładce Harmonogram.</small>
         </form>
@@ -140,7 +187,6 @@
         </details>
         <h2>Sterowanie</h2>
         <label><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
-        <label><input id="calibrationEnabled" type="checkbox" disabled> Kalibruj głowice</label>
         <h2>Konfiguracja i kopie</h2>
         <div class="actions">
           <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>

@@ -10,6 +10,8 @@ const home = '/homeassistant'
 const web = new Map([
   ['/', ['index.html','text/html']],
   ['/app.js',['app.js','application/javascript']],
+  ['/calibration-editor.js',['calibration-editor.js','application/javascript']],
+  ['/entity-fields.js',['entity-fields.js','application/javascript']],
   ['/zone-editor.js',['zone-editor.js','application/javascript']],
   ['/style.css',['style.css','text/css']],
   ['/heating-manager.js',['heating-manager.js','application/javascript']],
@@ -74,6 +76,10 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       if (!local && method === 'GET' && pathname === '/api/configuration') {
         return json(response,200,{revision:runtime.view().revision,config:runtime.backup()})
       }
+      if (!local && method === 'GET' && pathname === '/api/calibration') {
+        const {zones,calibration,automation} = runtime.backup()
+        return json(response,200,{revision:runtime.view().revision,zones,calibration,enabled:automation.calibration})
+      }
       if (!local && method === 'GET' && pathname === '/api/entities') return json(response,200,runtime.entityCatalog())
       if (!local && method === 'GET' && pathname === '/api/backup') return json(response,200,runtime.backup())
       if (!local && method === 'POST' && pathname === '/api/install') {
@@ -96,7 +102,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (method === 'POST' && pathname.startsWith('/api/')) {
         const operation = pathname.slice(5)
-        const allowed = local ? ['mode','data'] : ['mode','data','automation','import','migrate','configuration','helper']
+        const allowed = local ? ['mode','data'] : ['mode','data','automation','import','migrate','configuration','calibration','helper']
         if (allowed.includes(operation)) {
           if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(response,415,{error:'Oczekiwano application/json.'})

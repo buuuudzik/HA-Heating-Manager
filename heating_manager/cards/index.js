@@ -3,7 +3,7 @@ import {HeatingSchedule} from './heating-schedule.js'
 import {TemperatureHistory} from './temperature-history.js'
 
 const labels = {
-  paused:'Wstrzymana', invalid_data:'Brak danych', cooldown:'Oczekiwanie', out_of_range:'Poza zakresem',
+  paused:'Wstrzymana', disabled:'Wyłączona', waiting:'Oczekiwanie na odczyt', invalid_data:'Brak danych', cooldown:'Oczekiwanie', out_of_range:'Poza zakresem',
   unchanged:'Bez zmian', command_sent:'Wysłano korektę', confirmed:'Potwierdzono', error:'Błąd',
   unavailable:'Niedostępna', changing:'Zmienia się', stale:'Bez zmian od dłuższego czasu',
   sent:'Wysłano nastawę', awaiting_confirmation:'Oczekuje na potwierdzenie', in_sync:'Zgodna',
@@ -60,6 +60,7 @@ class HeatingDiagnostics extends LitElement {
             <td>${labels[zone.reason] ?? zone.reason}</td></tr>`)}</tbody>
       </table></div>
       <h3>Kalibracja głowic</h3>
+      ${state.calibrationError ? html`<p>${state.calibrationError}</p>` : ''}
       <div class="table"><table>
         <thead><tr><th>Strefa</th><th>Pomieszczenie</th><th>Głowica</th><th>Korekta</th><th>Stan</th></tr></thead>
         <tbody>${Object.values(state.calibration).map(zone => html`

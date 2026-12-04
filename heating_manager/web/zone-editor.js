@@ -1,14 +1,14 @@
 const slug = name => name.toLowerCase().replace(/ł/g,'l').normalize('NFD')
   .replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'') || 'strefa'
 
-export function setupZoneEditor({get,request,update}) {
+export function setupZoneEditor({get,request,update,entities}) {
   const zoneForm = get('zone-form')
   const outdoorForm = get('outdoor-form')
   const picker = get('zone-picker')
   const dialog = get('helper-dialog')
   const helperForm = get('helper-form')
   let config, revision, selected = '', connected = false, loading = false, shown = false
-  let helperTarget, helperKind, catalog = []
+  let helperTarget, helperKind
 
   function message(id,text = '') {
     get(id).textContent = text
@@ -23,52 +23,28 @@ export function setupZoneEditor({get,request,update}) {
     picker.disabled = !config || loading
   }
 
-  function list(id,filter,score = () => 0) {
-    const choices = catalog.filter(filter).sort((a,b) => score(b)-score(a) || a.name.localeCompare(b.name,'pl'))
-    const options = choices.map(entity => {
-      const option = document.createElement('option')
-      option.value = entity.id
-      option.label = entity.unit ? entity.name+' · '+entity.unit : entity.name
-      return option
-    })
-    get(id).replaceChildren(...options)
-  }
-
-  const readings = ({id}) => /^(sensor|input_number)\./.test(id)
-  function showCatalog() {
-    list('climate-entities',({id}) => id.startsWith('climate.'))
-    list('temperature-entities',readings,({id,unit,deviceClass}) =>
-      Number(deviceClass === 'temperature' || ['°C','°F'].includes(unit) || /temp/i.test(id)))
-    list('valve-entities',readings,({id,unit}) => Number(unit === '%' || /valve|position|demand/.test(id)))
-    list('calibration-entities',({id}) => id.startsWith('number.'),({id}) => Number(/calibr|offset/.test(id)))
-  }
-
   function fillZone() {
     const zone = config.zones.find(zone => zone.key === selected)
-    const calibration = config.calibration.zones.find(item => item.entityId === zone?.climate)
     get('zone-name').value = zone?.name ?? ''
     get('zone-climate').value = zone?.climate ?? ''
     get('zone-temperature').value = zone?.temperatureSensor ?? ''
     get('zone-valve').value = zone?.valveSensor?.entity ?? ''
     get('zone-valve-kind').value = zone?.valveSensor?.kind ?? 'position'
-    get('zone-calibration').value = calibration?.calibrationEntityId ?? ''
-    get('zone-reference').value = calibration?.remoteTempEntityId === zone?.temperatureSensor
-      ? '' : calibration?.remoteTempEntityId ?? ''
+    entities.paint()
   }
 
   async function load(preserveZone = false) {
     loading = true
     enable()
     try {
-      const [snapshot,entities] = await Promise.all([request('configuration'),request('entities')])
+      const [snapshot] = await Promise.all([request('configuration'),entities.refresh(true)])
       ;({config,revision} = snapshot)
-      catalog = entities
-      showCatalog()
       get('outdoor-entity').value = config.outdoorTemperature ?? ''
       picker.replaceChildren(new Option('Nowa strefa',''),...config.zones.map(zone => new Option(zone.name,zone.key)))
       if (!config.zones.some(zone => zone.key === selected)) selected = ''
       picker.value = selected
       if (!preserveZone) fillZone()
+      else entities.paint()
     } catch (error) {
       message('zone-message',error.message)
     } finally {
@@ -90,7 +66,7 @@ export function setupZoneEditor({get,request,update}) {
     message('zone-message')
     try {
       await update('configuration',{
-        revision,zones:config.zones,calibrationZones:config.calibration.zones,
+        revision,zones:config.zones,
         outdoorTemperature:config.outdoorTemperature,...changes,
       })
       selected = key
@@ -131,13 +107,7 @@ export function setupZoneEditor({get,request,update}) {
       settings:old?.settings ?? {vacationTemperature:12,cozyMinimumTemperature:20,cozyBoost:2},
     }
     const zones = old ? config.zones.map(item => item.key === key ? zone : item) : [...config.zones,zone]
-    const calibrationZones = config.calibration.zones.filter(item => item.entityId !== (old?.climate ?? zone.climate))
-    if (values.calibration) {
-      const remoteTempEntityId = values.reference || temperatureSensor
-      if (!remoteTempEntityId) return message('zone-message','Do kalibracji wskaż temperaturę odniesienia lub temperaturę pomieszczenia.')
-      calibrationZones.push({name,entityId:zone.climate,remoteTempEntityId,calibrationEntityId:values.calibration})
-    }
-    void save({zones,calibrationZones},key)
+    void save({zones},key)
   })
 
   for (const button of document.querySelectorAll('[data-helper]')) {
@@ -173,9 +143,8 @@ export function setupZoneEditor({get,request,update}) {
     try {
       const values = new FormData(helperForm)
       const created = await request('helper',{kind:helperKind,name:values.get('name'),value:Number(values.get('value'))})
-      catalog = [...catalog.filter(entity => entity.id !== created.id),created]
-      showCatalog()
       helperTarget.value = created.id
+      entities.add(created)
       message('zone-message','Utworzono pomocnik '+created.id+'. Zapisz formularz, aby użyć go w aplikacji.')
       dialog.close()
     } catch (error) {
@@ -192,10 +161,7 @@ export function setupZoneEditor({get,request,update}) {
     connected = !!state?.connected
     if (visible && state && !loading) {
       if (!shown) void load()
-      else if (connected && !wasConnected) {
-        void request('entities').then(entities => {catalog = entities;showCatalog()})
-          .catch(error => message('zone-message',error.message))
-      }
+      else if (connected) void entities.refresh(!wasConnected).catch(error => message('zone-message',error.message))
     }
     shown = visible && !!state
     enable()

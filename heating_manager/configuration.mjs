@@ -57,7 +57,9 @@ export function parseBackup(value) {
   if (outdoorTemperature !== undefined && !readingEntity(outdoorTemperature)) throw new Error('Nieprawidłowy czujnik zewnętrzny.')
   if (!Array.isArray(calibrationZones) || !calibrationZones.every(zone =>
     typeof zone?.name === 'string' && entity(zone.entityId,'climate') &&
-    readingEntity(zone.remoteTempEntityId) && entity(zone.calibrationEntityId,'number')) ||
+    readingEntity(zone.remoteTempEntityId) && entity(zone.calibrationEntityId,'number') &&
+    (zone.enabled === undefined || typeof zone.enabled === 'boolean') &&
+    (zone.zoneKey == null || validKey(zone.zoneKey))) ||
     !unique(calibrationZones.map(zone => zone.calibrationEntityId))) throw new Error('Nieprawidłowe strefy kalibracji.')
   if (!finiteFields(settings,['intervalMinutes','retryIntervalSeconds','maxAttempts','minOffset','maxOffset']) ||
     settings.intervalMinutes <= 0 || settings.retryIntervalSeconds <= 0 || !Number.isInteger(settings.maxAttempts) ||

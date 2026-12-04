@@ -1,4 +1,6 @@
 import {updateView} from './heating-manager.js'
+import {entityFields} from './entity-fields.js'
+import {setupCalibrationEditor} from './calibration-editor.js'
 import {setupZoneEditor} from './zone-editor.js'
 
 customElements.define('ha-card',class extends HTMLElement {
@@ -20,7 +22,9 @@ const get = id => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
 let state, page = 'schedule', busy = false, connectionError, writes = 0, writeVersion = 0
 const views = new Map()
-const renderZoneEditor = setupZoneEditor({get,request,update})
+const entities = entityFields({get,request,ids:['climate-entities','temperature-entities','valve-entities','calibration-entities']})
+const renderZoneEditor = setupZoneEditor({get,request,update,entities})
+const renderCalibration = setupCalibrationEditor({get,request,update,entities})
 
 async function request(path,body,signal) {
   const options = body === undefined ? {signal} : {
@@ -53,17 +57,15 @@ function render() {
     get(button.dataset.view).hidden = !active
   }
   renderZoneEditor(page === 'settings',state)
+  renderCalibration(page === 'calibration',state)
   const disabled = !state || busy || !!connectionError
   get('backup').disabled = disabled
   get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
   get('backup-drop').dataset.disabled = String(get('import').disabled)
   get('migrate').hidden = !state?.hasMigration
   get('migrate').disabled = get('import').disabled || !state?.connected
-  for (const name of ['schedule','calibration']) {
-    const checkbox = get(name+'Enabled')
-    checkbox.disabled = disabled || !state?.connected || (name === 'schedule' && !state.zoneCount)
-    checkbox.checked = !!state?.automation[name]
-  }
+  get('scheduleEnabled').disabled = disabled || !state?.connected || !state.zoneCount
+  get('scheduleEnabled').checked = !!state?.automation.schedule
   for (const [name,view] of views) if (name !== page) view.remove()
   if (!state || !tags[page]) return
   const view = views.get(page) ?? document.createElement(tags[page])
@@ -114,8 +116,8 @@ for (const button of nav) button.addEventListener('click',() => {
   notify('')
   render()
 })
-for (const name of ['schedule','calibration']) get(name+'Enabled').addEventListener('change',event => {
-  void action('automation',{automation:{...state.automation,[name]:event.target.checked}},'Zapisano ustawienia sterowania.')
+get('scheduleEnabled').addEventListener('change',event => {
+  void action('automation',{automation:{...state.automation,schedule:event.target.checked}},'Zapisano ustawienia sterowania.')
 })
 get('import').addEventListener('click',() => get('file').click())
 async function restoreBackup(files) {

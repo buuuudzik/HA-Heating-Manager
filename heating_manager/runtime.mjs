@@ -2,21 +2,21 @@ import {randomUUID} from 'node:crypto'
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises'
 import {dirname} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
-import {HeatingSchedule,HeatingCalibration,CONTEXT_KEY,useEntityStates} from './core.mjs'
+import {HeatingSchedule,CONTEXT_KEY,useEntityStates} from './core.mjs'
+import {createCalibrationRuntime} from './calibration-runtime.mjs'
 import {defaults,fields,modes,parseBackup,validateData} from './configuration.mjs'
 
 const modeId = 'heating_manager.mode'
 const stateId = 'heating_manager.schedule'
-const tick = {topic:'schedule_event'}
 const select = (source, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(source,key)).map(key => [key,source[key]]))
 
 export async function createRuntime({ha,file,now = Date.now}) {
-  let config = structuredClone(defaults), context = new Map(), calibration = new Map(), storedHeating, modeHistory = []
+  let config = structuredClone(defaults), context = new Map(), legacyCalibration = [], storedHeating, modeHistory = []
   try {
     const saved = JSON.parse(await readFile(file,'utf8'))
     config = parseBackup(saved.config)
     context = new Map(saved.context)
-    calibration = new Map(saved.calibration)
+    legacyCalibration = saved.calibration ?? []
     storedHeating = saved.heating
     modeHistory = saved.modeHistory ?? []
   } catch (error) {
@@ -24,8 +24,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
   }
   let heating = storedHeating, diagnostics, revision = randomUUID()
   let connected = false, error, timeZone, unit, states = Object.create(null), initial = true
-  let queue = Promise.resolve(), lastSavedAt = 0, pendingTick = false
-  let pendingChanges = new Set(), flushPending = false
+  let queue = Promise.resolve(), lastSavedAt = 0, flushPending = false
   const listeners = new Set()
   const relevant = new Set()
   const writeErrors = new Map()
@@ -43,15 +42,13 @@ export async function createRuntime({ha,file,now = Date.now}) {
       if (zone.temperatureSensor) relevant.add(zone.temperatureSensor)
       if (zone.valveSensor) relevant.add(zone.valveSensor.entity)
     }
-    for (const zone of config.calibration.zones)
-      for (const id of [zone.entityId,zone.remoteTempEntityId,zone.calibrationEntityId]) relevant.add(id)
   }
   index()
 
   async function save(next = config) {
     await mkdir(dirname(file),{recursive:true})
     const temporary = file + '.tmp'
-    await writeFile(temporary,JSON.stringify({config:next,context:[...context],calibration:[...calibration],heating:storedHeating,modeHistory}),{mode:0o600})
+    await writeFile(temporary,JSON.stringify({config:next,context:[...context],heating:storedHeating,modeHistory}),{mode:0o600})
     await rename(temporary,file)
     lastSavedAt = now()
   }
@@ -61,11 +58,8 @@ export async function createRuntime({ha,file,now = Date.now}) {
     return {
       connected,error,timeZone,unit,revision,mode:config.mode,modeHistory,automation:config.automation,
       ...select(config,fields),scheduleTemplates:config.scheduleTemplates,heating,
-      diagnostics, calibration:Object.fromEntries(config.calibration.zones.flatMap(zone => {
-        const result = calibration.get('heatingCalibration.zone.'+zone.calibrationEntityId)
-        return result ? [[zone.calibrationEntityId,result]] : []
-      })),
-      serviceErrors:Object.fromEntries(writeErrors),entities,hasMigration:!!config.migration,zoneCount:config.zones.length,
+      diagnostics, calibration:calibration.view(),calibrationError:calibration.failure(),
+      serviceErrors:{...Object.fromEntries(writeErrors),...calibration.errors()},entities,hasMigration:!!config.migration,zoneCount:config.zones.length,
     }
   }
 
@@ -75,7 +69,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     return state
   }
 
-  async function evaluate(changedIds = null) {
+  async function evaluate() {
     if (!modeHistory.length) recordMode(config.mode)
     const before = select(config,fields)
     useEntityStates({
@@ -106,27 +100,6 @@ export async function createRuntime({ha,file,now = Date.now}) {
       }
     }
     const commands = connected && config.automation.schedule ? [...result.commands] : []
-    if (connected) {
-      const active = config.automation.calibration
-      const previous = active ? calibration : new Map(calibration)
-      const core = new HeatingCalibration(config.calibration,now,previous)
-      const changes = changedIds
-        ? [...changedIds].flatMap(entity_id => core.onEvent({topic:'state_changed_event',payload:{entity_id}}))
-        : core.onEvent(tick)
-      if (active) commands.push(...changes)
-      else {
-        for (const [key,newState] of previous) {
-          const oldState = calibration.get(key)
-          const commandFields = ['lastSentAt','lastSentOffset','pendingAttempts','controlStatus','controlError']
-          const observation = {...newState,status:'paused'}
-          for (const field of commandFields) observation[field] = oldState?.[field]
-          calibration.set(key,observation)
-        }
-      }
-      if (!active && changedIds === null) {
-        for (const key of writeErrors.keys()) if (key.startsWith('number.')) writeErrors.delete(key)
-      }
-    }
     if (commands.length || (connected && now()-lastSavedAt >= 60000)) await save()
     await Promise.all(commands.map(async ({payload:{action,data}}) => {
       const [domain,service] = action.split('.')
@@ -140,17 +113,12 @@ export async function createRuntime({ha,file,now = Date.now}) {
     return publish()
   }
 
-  function scheduleEvaluation(id) {
-    if (id) pendingChanges.add(id)
-    else pendingTick = true
+  function scheduleEvaluation() {
     if (flushPending) return
     flushPending = true
     void serialize(async () => {
       flushPending = false
-      const ids = pendingTick ? null : pendingChanges
-      pendingChanges = new Set()
-      pendingTick = false
-      await evaluate(ids)
+      await evaluate()
     }).catch(console.error)
   }
 
@@ -166,6 +134,10 @@ export async function createRuntime({ha,file,now = Date.now}) {
     if (expected !== revision) throw new Error('Dane ogrzewania zmieniły się podczas edycji. Odśwież widok i spróbuj ponownie.')
   }
 
+  const calibration = await createCalibrationRuntime({
+    ha,file:file+'.calibration',legacy:legacyCalibration,now,onChange:publish,getStates:() => states,
+  })
+  await calibration.configure(config.calibration,config.automation.calibration)
   await evaluate()
   const disconnect = ha.connect({
     snapshot(snapshot,zone,haConfig) {
@@ -175,6 +147,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
       connected = true
       error = undefined
       scheduleEvaluation()
+      calibration.connection(true)
     },
     event(event) {
       const data = event.data
@@ -184,12 +157,14 @@ export async function createRuntime({ha,file,now = Date.now}) {
       if (next && states[id]?.last_updated > next.last_updated) return
       if (next) states[id] = next
       else delete states[id]
-      if (relevant.has(id)) scheduleEvaluation(id)
+      if (relevant.has(id)) scheduleEvaluation()
+      void calibration.refresh(id).catch(() => {})
     },
     connection(status,message) {
       connected = status
       error = message
       if (!connected) states = Object.create(null)
+      calibration.connection(status)
       publish()
     },
   })
@@ -209,7 +184,9 @@ export async function createRuntime({ha,file,now = Date.now}) {
     entityCatalog: () => Object.values(states).filter(({entity_id}) =>
       /^(climate|sensor|number|input_number)\./.test(entity_id)).map(({entity_id,attributes}) => ({
         id:entity_id,name:attributes?.friendly_name ?? entity_id,
-        unit:attributes?.unit_of_measurement,deviceClass:attributes?.device_class,
+        unit:attributes?.unit_of_measurement,deviceClass:attributes?.device_class,state:states[entity_id]?.state,
+        currentTemperature:attributes?.current_temperature,setpoint:attributes?.temperature,
+        temperatureUnit:attributes?.temperature_unit ?? unit,
       })),
     async createHelper({name,kind,value} = {}) {
       const title = typeof name === 'string' ? name.trim() : ''
@@ -228,10 +205,11 @@ export async function createRuntime({ha,file,now = Date.now}) {
       const helper = matches.find(entry => entry.entity_id === suggestedId) ?? (matches.length === 1 ? matches[0] : null)
       if (!helper) throw new Error('Home Assistant utworzył pomocnika. Wybierz jego encję z listy przed zapisem strefy.')
       states[helper.entity_id] ??= helper
-      return {id:helper.entity_id,name:title,unit:limits.unit_of_measurement}
+      return {id:helper.entity_id,name:title,unit:limits.unit_of_measurement,state:helper.state}
     },
     historyEntities: () => [...relevant],
     mutate(operation,body) {
+      let calibrationUpdate
       return serialize(async () => {
         checkRevision(body?.revision)
         let next = config
@@ -241,11 +219,12 @@ export async function createRuntime({ha,file,now = Date.now}) {
         } else if (operation === 'data') {
           next = {...config,...validateData(body.data)}
         } else if (operation === 'configuration') {
-          if (!Array.isArray(body.zones) || !Array.isArray(body.calibrationZones)) {
-            throw new Error('Brak konfiguracji stref.')
-          }
-          next = parseBackup({...config,zones:body.zones,outdoorTemperature:body.outdoorTemperature || undefined,
-            calibration:{...config.calibration,zones:body.calibrationZones}})
+          if (!Array.isArray(body.zones)) throw new Error('Brak konfiguracji stref.')
+          next = parseBackup({...config,zones:body.zones,outdoorTemperature:body.outdoorTemperature || undefined})
+        } else if (operation === 'calibration') {
+          if (!Array.isArray(body.devices) || typeof body.enabled !== 'boolean') throw new Error('Brak konfiguracji kalibracji.')
+          next = parseBackup({...config,automation:{...config.automation,calibration:body.enabled},
+            calibration:{settings:body.settings,zones:body.devices}})
         } else if (operation === 'automation') {
           next = parseBackup({...config,automation:body.automation})
         } else if (operation === 'import') {
@@ -264,10 +243,9 @@ export async function createRuntime({ha,file,now = Date.now}) {
           }
           next = {...config,...validateData(helper.attributes),mode}
         } else throw new Error('Nieznana operacja.')
-        const prior = {context,calibration,storedHeating,initial,modeHistory}
+        const prior = {context,storedHeating,initial,modeHistory}
         if (operation === 'import') {
           context = new Map()
-          calibration = new Map()
           storedHeating = undefined
         }
         if (operation === 'configuration') {
@@ -287,11 +265,6 @@ export async function createRuntime({ha,file,now = Date.now}) {
           if (storedHeating) storedHeating = {...storedHeating,zones:Object.fromEntries(
             Object.entries(storedHeating.zones ?? {}).filter(([key]) => retained.has(key)),
           )}
-          const calibrationKeys = new Set(next.calibration.zones.filter(zone =>
-            config.calibration.zones.some(old => old.entityId === zone.entityId &&
-              old.remoteTempEntityId === zone.remoteTempEntityId && old.calibrationEntityId === zone.calibrationEntityId)
-          ).map(zone => 'heatingCalibration.zone.'+zone.calibrationEntityId))
-          calibration = new Map([...calibration].filter(([key]) => calibrationKeys.has(key)))
         }
         if (operation === 'migrate') storedHeating = states[config.migration.scheduleEntity].attributes.heating
         if (next.automation.schedule && !config.automation.schedule) initial = true
@@ -299,8 +272,14 @@ export async function createRuntime({ha,file,now = Date.now}) {
         try {
           await save(next)
         } catch (failure) {
-          ;({context,calibration,storedHeating,initial,modeHistory} = prior)
+          ;({context,storedHeating,initial,modeHistory} = prior)
           throw failure
+        }
+        const reset = operation === 'import'
+        const scheduleChanged = operation !== 'calibration'
+        if (reset || !isDeepStrictEqual(config.calibration,next.calibration) ||
+          config.automation.calibration !== next.automation.calibration) {
+          calibrationUpdate = calibration.configure(next.calibration,next.automation.calibration,{reset}).catch(() => {})
         }
         config = next
         if (operation === 'import' || operation === 'configuration') {
@@ -308,13 +287,18 @@ export async function createRuntime({ha,file,now = Date.now}) {
           writeErrors.clear()
         }
         revision = randomUUID()
-        return evaluate()
+        return scheduleChanged ? evaluate() : publish()
+      }).then(async () => {
+        await calibrationUpdate
+        return view()
       })
     },
     async stop() {
       disconnect()
+      calibration.connection(false)
       clearInterval(timer)
       await queue
+      await calibration.stop()
       await save()
     },
   }
