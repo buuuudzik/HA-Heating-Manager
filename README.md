@@ -2,6 +2,8 @@
 
 [![Add Heating Manager repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Heating-Manager)
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/buuuudzik)
+
 Heating Manager combines room-by-room heating schedules, radiator valve calibration, and temperature history in a Home Assistant app. The panel and dashboard cards support English and Polish. The panel follows your Home Assistant language by default and uses English when the profile language is unavailable or unsupported. Use **Settings → Interface language** to override it for the panel.
 
 - Set weekly temperatures in 15-minute slots, group and copy days, and apply templates. Switch between Off, Schedule, Vacation, and Comfort. Configure suggestions based on outdoor temperature.
