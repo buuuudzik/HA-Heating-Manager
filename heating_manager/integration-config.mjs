@@ -3,7 +3,7 @@ import {lstat, open, readFile, rename, rm} from 'node:fs/promises'
 import {isMap, parseDocument} from 'yaml'
 
 const integration = 'heating_manager'
-export const integrationEntry = '# Udostępnia stan harmonogramu i kalibracji Heating Manager kartom dashboardu przez WebSocket.\nheating_manager:'
+export const integrationEntry = '# Exposes Heating Manager schedule and calibration status to Home Assistant dashboard cards over WebSocket.\nheating_manager:'
 
 function configurationDocument(source) {
   const document = parseDocument(source,{version:'1.1'})

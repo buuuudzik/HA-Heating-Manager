@@ -18,6 +18,7 @@ test('adds the top-level entry once with a comment and preserves the exact exist
     await chmod(file,0o640)
     assert.deepEqual(await integrationConfigStatus(file),{configured:false})
     assert.deepEqual(await enableIntegrationConfig(file),{configured:true,changed:true})
+    assert.match(await readFile(file,'utf8'),/^# Exposes Heating Manager schedule and calibration status to Home Assistant dashboard cards over WebSocket\.\r?$/m)
     const after = original+'\r\n'+integrationEntry.replaceAll('\n','\r\n')+'\r\n'
     assert.equal(await readFile(file,'utf8'),after)
     assert.equal((await stat(file)).mode & 0o777,0o640)
