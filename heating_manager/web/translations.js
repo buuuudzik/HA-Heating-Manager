@@ -1,4 +1,8 @@
 export const en = {
+  "O aplikacji Heating Manager": "About Heating Manager",
+  "Wersja": "Version",
+  "Planuje ogrzewanie w pomieszczeniach, kalibruje głowice i pokazuje historię temperatur.": "Schedules room heating, calibrates radiator valves and shows temperature history.",
+  "Jeśli aplikacja Ci się przydaje, możesz wesprzeć jej rozwój.": "If the app is useful to you, you can support its development.",
   "Biuro": "Office",
   "Salon": "Living room",
   "Kuchnia": "Kitchen",

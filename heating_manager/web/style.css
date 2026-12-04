@@ -211,3 +211,7 @@ nav [data-view=guide] {min-inline-size:2.5rem;color:var(--green);font-weight:750
 }
 .coffee-link:hover { background: #ffd35c; }
 .coffee-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.about-panel { margin-block-start: .85rem; }
+.about-panel > p { margin-block-start: .35rem; }
+.about-panel .coffee-link { margin-block-start: .65rem; }

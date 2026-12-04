@@ -5,6 +5,13 @@ import {entityFields} from './entity-fields.js'
 import {setupCalibrationEditor} from './calibration-editor.js'
 import {setupZoneEditor} from './zone-editor.js'
 
+void fetch('./api/version').then(async response => {
+  if (!response.ok) return
+  const {version} = await response.json()
+  if (typeof version !== 'string' || !version) return
+  for (const field of document.querySelectorAll('[data-app-version]')) field.textContent = version
+}).catch(() => {})
+
 customElements.define('ha-card',class extends HTMLElement {
   constructor() {
     super()

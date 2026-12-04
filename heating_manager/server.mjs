@@ -7,6 +7,10 @@ import {createRuntime} from './runtime.mjs'
 import {enableIntegrationConfig,integrationConfigStatus,integrationEntry} from './integration-config.mjs'
 import {installWidgets,widgetStatus} from './widget-files.mjs'
 
+const appVersion = readFile(new URL('./config.yaml', import.meta.url), 'utf8')
+  .then(config => config.match(/^version:\s*["']?([\w.+-]+)/m)?.[1] ?? null)
+  .catch(() => null)
+
 const root = dirname(fileURLToPath(import.meta.url))
 const home = '/homeassistant'
 const web = new Map([
@@ -67,6 +71,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
     const {pathname} = url
     const {method} = request
     try {
+      if (method === 'GET' && pathname === '/api/version') return json(response,200,{version:await appVersion})
       if (method === 'GET' && pathname === '/api/live') return stream(runtime,response)
       if (method === 'GET' && pathname === '/api/state') return json(response,200,runtime.view())
       if (!local && method === 'GET' && pathname === '/api/configuration') {
