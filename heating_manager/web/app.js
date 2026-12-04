@@ -62,8 +62,21 @@ function render() {
   renderCalibration(page === 'calibration',state)
   renderWidgets(page === 'widgets',state)
   const disabled = !state || busy || !!connectionError
+  const active = []
+  if (state?.automation.schedule) active.push('sterowanie ogrzewaniem')
+  if (state?.automation.calibration) active.push('kalibracja głowic')
+  const lockReason = busy ? 'Trwa wykonywanie operacji.' : connectionError
+    ? 'Import wymaga połączenia z aplikacją Heating Manager.' : !state
+      ? 'Oczekiwanie na stan aplikacji Heating Manager.' : active.length
+        ? `Import jest wstrzymany. Aktywne: ${active.join(' i ')}. Wstrzymaj automatykę, aby wczytać kopię.` : ''
+  get('backup-lock').hidden = !lockReason
+  get('backup-lock-reason').textContent = lockReason
+  get('backup-pause').hidden = !active.length
+  get('backup-pause').disabled = disabled
+  get('backup-pause').textContent = active.length === 2 ? 'Wstrzymaj obie automatyki'
+    : state?.automation.calibration ? 'Wstrzymaj kalibrację głowic' : 'Wstrzymaj sterowanie ogrzewaniem'
   get('backup').disabled = disabled
-  get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
+  get('import').disabled = disabled || active.length > 0
   get('backup-drop').dataset.disabled = String(get('import').disabled)
   get('migrate').hidden = !state?.hasMigration
   get('migrate').disabled = get('import').disabled || !state?.connected
@@ -121,6 +134,9 @@ for (const button of nav) button.addEventListener('click',() => {
 })
 get('scheduleEnabled').addEventListener('change',event => {
   void action('automation',{automation:{...state.automation,schedule:event.target.checked}},'Zapisano ustawienia sterowania.')
+})
+get('backup-pause').addEventListener('click',() => {
+  void action('automation',{automation:{schedule:false,calibration:false}},'Automatyka wstrzymana. Możesz wczytać kopię.')
 })
 get('import').addEventListener('click',() => get('file').click())
 async function restoreBackup(files) {

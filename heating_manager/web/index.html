@@ -248,6 +248,10 @@
           <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>
           <button id="migrate" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Importuj z encji Node-RED</button>
         </div>
+        <div id="backup-lock" class="backup-lock" hidden>
+          <p id="backup-lock-reason" role="status"></p>
+          <button id="backup-pause" type="button" hidden>Wstrzymaj automatykę</button>
+        </div>
         <div id="backup-drop" class="backup-drop" data-disabled="true">
           <button id="import" type="button" aria-describedby="backup-drop-label" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Wybierz plik JSON</button>
           <span id="backup-drop-label">Lub upuść tutaj kopię Heating Manager (.json)</span>
