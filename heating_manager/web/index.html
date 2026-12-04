@@ -43,6 +43,7 @@
         <button data-view="widgets"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Widżety</button>
         <div class="nav-end">
           <button data-view="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
+          <button data-view="guide" aria-label="Przewodnik" title="Przewodnik"><span aria-hidden="true">?</span></button>
         </div>
       </nav>
     </div>
@@ -286,6 +287,150 @@
             </form>
           </dialog>
         </details>
+      </div>
+    </section>
+    <section id="guide" hidden>
+      <div class="guide-layout">
+        <aside class="panel guide-index" aria-label="Spis treści przewodnika">
+          <h2>Spis treści</h2>
+          <button type="button" data-guide-target="guide-start">Pierwsze uruchomienie</button>
+          <button type="button" data-guide-target="guide-entities">Strefy i encje</button>
+          <button type="button" data-guide-target="guide-modes">Tryby ogrzewania</button>
+          <button type="button" data-guide-target="guide-edit">Edycja harmonogramu</button>
+          <button type="button" data-guide-target="guide-charts">Wykresy i sugestie</button>
+          <button type="button" data-guide-target="guide-calibration">Kalibracja głowic</button>
+          <button type="button" data-guide-target="guide-backups">Kopie i migracja</button>
+          <button type="button" data-guide-target="guide-widgets">Widżety</button>
+          <button type="button" data-guide-target="guide-help">Rozwiązywanie problemów</button>
+        </aside>
+
+        <div class="guide-chapters">
+          <article class="panel guide-chapter" aria-labelledby="guide-start">
+            <h2 id="guide-start" tabindex="-1">Pierwsze uruchomienie</h2>
+            <ol>
+              <li>W <strong>Konfiguracja → Strefy i encje</strong> wybierz <strong>Nowa strefa</strong>. Podaj nazwę, wybierz termostat i opcjonalnie czujnik pomieszczenia. Zapisz strefę.</li>
+              <li>W <strong>Harmonogram</strong> otwórz edycję strefy, ustaw plan na wybrane dni i wybierz <strong>Zapisz</strong>. Podgląd działa również przy wstrzymanej automatyce.</li>
+              <li>Wybierz tryb <strong>Harmonogram</strong>. Gdy plan jest gotowy, w <strong>Konfiguracja → Sterowanie</strong> zaznacz <strong>Steruj ogrzewaniem</strong>. Od tej chwili aplikacja może wysyłać nastawy do głowic.</li>
+              <li>W <strong>Diagnostyka</strong> sprawdź cel, decyzję aplikacji i ewentualny błąd polecenia. Na koniec pobierz kopię konfiguracji.</li>
+            </ol>
+            <p>Przy przejściu z Node-RED wyłącz odpowiadające mu automatyki przed uruchomieniem sterowania lub kalibracji w Heating Manager.</p>
+            <button type="button" data-open-view="settings">Otwórz konfigurację</button>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-entities">
+            <h2 id="guide-entities" tabindex="-1">Jakie encje przypisać do strefy?</h2>
+            <div class="guide-table">
+              <table class="guide-entities-table">
+                <thead><tr><th scope="col">Pole</th><th scope="col">Zastosowanie</th><th scope="col">Przykład</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Głowica lub termostat</th><td>Wymagana encja <code>climate.*</code>. Przyjmuje nastawy i raportuje tryb, temperaturę głowicy oraz bieżącą nastawę, jeśli urządzenie je udostępnia.<span class="guide-mobile-example"><code>climate.grzejnik_biuro</code></span></td><td><code>climate.grzejnik_biuro</code></td></tr>
+                  <tr><th scope="row">Temperatura pomieszczenia</th><td>Opcjonalny czujnik pokojowy. Jego pomiary pojawiają się na wykresie strefy. Wybierz czujnik umieszczony w miejscu reprezentatywnym dla pomieszczenia.<span class="guide-mobile-example"><code>sensor.temperatura_biuro</code></span></td><td><code>sensor.temperatura_biuro</code></td></tr>
+                  <tr><th scope="row">Odczyt zaworu</th><td>Opcjonalny odczyt procentowy. Wybierz <strong>Pozycja zaworu</strong> dla otwarcia lub <strong>Zapotrzebowanie na ciepło</strong> dla żądania regulatora, np. PI heating demand.<span class="guide-mobile-example"><code>sensor.grzejnik_biuro_position</code></span></td><td><code>sensor.grzejnik_biuro_position</code></td></tr>
+                  <tr><th scope="row">Temperatura zewnętrzna</th><td>Wspólny czujnik dla wszystkich stref. Zasila wykresy i sugestie zmiany trybu. Dla sugestii ustaw jednostkę °C lub °F na encji.<span class="guide-mobile-example"><code>sensor.temperatura_zewnetrzna</code></span></td><td><code>sensor.temperatura_zewnetrzna</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Wpisz fragment nazwy lub identyfikatora. Podpowiedź pokazuje nazwę, bieżący stan i jednostkę, a głowica dodatkowo odczyt i nastawę, jeśli je udostępnia.</p>
+            <p><strong>Utwórz pomocnik</strong> tworzy w Home Assistant encję <code>input_number.*</code> dla ręcznie ustawianego odczytu. Wartość możesz zmieniać w Home Assistant lub przez własną automatykę. Zapisz formularz strefy lub czujnika zewnętrznego, aby użyć nowej encji.</p>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-modes">
+            <h2 id="guide-modes" tabindex="-1">Tryb ogrzewania a przełącznik sterowania</h2>
+            <p>Tryb w zakładce <strong>Harmonogram</strong> określa cel ogrzewania. Przełącznik <strong>Steruj ogrzewaniem</strong> w Konfiguracji zezwala na wysyłanie poleceń do głowic. Kalibracja ma własny przełącznik w osobnej zakładce.</p>
+            <div class="guide-table">
+              <table>
+                <thead><tr><th scope="col">Tryb</th><th scope="col">Zachowanie przy aktywnej automatyce</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Wyłączone</th><td>Aplikacja wysyła polecenie wyłączenia głowic. Przy powrocie do trybu grzania przywraca pracę wyłączonych głowic przed zmianą nastawy.</td></tr>
+                  <tr><th scope="row">Harmonogram</th><td>Aplikacja wybiera temperaturę zapisaną na bieżący kwadrans w strefie czasowej Home Assistant.</td></tr>
+                  <tr><th scope="row">Wyjazd</th><td>Każda strefa używa swojej stałej temperatury wyjazdowej aż do zmiany trybu.</td></tr>
+                  <tr><th scope="row">Komfort</th><td>Do wartości z planu dolicza się dodatek komfortu, a wynik ma co najmniej ustawione minimum komfortu.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="guide-example"><strong>Przykład komfortu.</strong> Przy planie 17 °C, dodatku 2 °C i minimum 20 °C celem jest 20 °C. Gdy plan wskazuje 21 °C, cel rośnie do 23 °C.</p>
+            <p>Po wstrzymaniu sterowania Heating Manager przestaje wysyłać nastawy. Jeśli chcesz wysłać polecenie wyłączenia głowic, wybierz tryb <strong>Wyłączone</strong> przy włączonym sterowaniu. Przy aktywnej automatyce ręczna zmiana nastawy może zostać później zastąpiona bieżącym celem aplikacji.</p>
+            <button type="button" data-open-view="schedule">Otwórz harmonogram</button>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-edit">
+            <h2 id="guide-edit" tabindex="-1">Punkty, grupowanie dni i szablony</h2>
+            <p>Rozwiń strefę i wybierz ikonę ołówka. Punkt na wykresie ustala temperaturę od swojej godziny do następnego punktu. Doba ma 96 pól po 15 minut. Możesz edytować na wykresie albo użyć sekcji <strong>Dokładna edycja punktów i dodawanie z klawiatury</strong>.</p>
+            <p class="guide-example"><strong>Przykład dnia w biurze.</strong> Ustaw 18 °C od 00:00, 21 °C od 06:30 i 18 °C od 22:00. Wartość z punktu 06:30 obowiązuje do 22:00.</p>
+            <dl>
+              <dt>Grupowanie dni</dt>
+              <dd>Przykładowo <strong>Dni robocze razem</strong> zapisuje wspólny plan od poniedziałku do piątku. Jeśli dni w nowej grupie różnią się, edytor poprosi o wskazanie dnia, którego plan zostanie powielony.</dd>
+              <dt>Kopiowanie dnia</dt>
+              <dd>Wybierz strefę i dzień źródłowy. Kopia zastępuje plan bieżącego dnia lub jego grupy w szkicu, łącznie z wcześniejszymi zmianami w szkicu.</dd>
+              <dt>Szablon tygodnia</dt>
+              <dd>Gdy kopia konfiguracji zawiera szablony, wybierz profil pomieszczenia i porównaj go z planem. <strong>Wczytaj profil do szkicu</strong> zastępuje cały tydzień bieżącej strefy. Następnie możesz dostosować temperatury przed zapisem.</dd>
+            </dl>
+            <p>Edytor sprawdza jednostkę, zakres i krok temperatury termostatu, gdy urządzenie je udostępnia. Przycisk <strong>Zapisz</strong> zatwierdza szkic w aplikacji. Bieżącą nastawę urządzenia i potwierdzenie polecenia sprawdzisz po zamknięciu edycji. Jeśli ktoś zapisał plan równolegle, otwórz edycję ponownie, aby pracować na nowszej wersji.</p>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-charts">
+            <h2 id="guide-charts" tabindex="-1">Wykresy, tempo zmian i sugestie</h2>
+            <dl>
+              <dt>Plan, cel, nastawa i pomiar</dt>
+              <dd>Plan pochodzi z zapisanego harmonogramu. Cel uwzględnia wybrany tryb. Nastawa to wartość zgłoszona przez głowicę. Pomiar pokoju pochodzi z czujnika strefy, a pomiar regulatora z samej głowicy. Przytrzymaj temperaturę pomieszczenia w podglądzie, aby zobaczyć odczyt termostatu.</dd>
+              <dt>Historia temperatur</dt>
+              <dd>Wybierz dzień lub tydzień kalendarzowy, przełącz widoczność stref i serii, a potem przesuń kursor lub suwak, aby odczytać wartości w określonym momencie. Puste odcinki oznaczają brak danych z Home Assistant Recorder.</dd>
+              <dt>Analizuj tempo zmian temperatury</dt>
+              <dd>W edytorze harmonogramu analiza szacuje szybkość nagrzewania i stygnięcia z historii czujnika pokoju. Podpowiada wcześniejsze punkty i nastawy pośrednie. Przykładowo dla wzrostu o 2 °C przy tempie 1 °C/h szacunek wynosi około dwóch godzin. Zastosowanie propozycji zmienia szkic. Wynik w pokoju zależy również od warunków i pracy instalacji.</dd>
+              <dt>Analiza ogrzewania</dt>
+              <dd>Otwórz ją ikoną wykresu obok temperatury zewnętrznej. Zobaczysz historię stref i porównanie okresów pracy w różnych trybach. Dane czujników pochodzą z Recorder, a zmiany trybu z zapisu aplikacji. Suma procentowych żądań kilku głowic może przekraczać 100%. Zużycie energii wymaga osobnego pomiaru.</dd>
+            </dl>
+            <p class="guide-example"><strong>Przykład sugestii.</strong> W <strong>Harmonogram → Ustawienia centralne</strong> włącz sugestię uruchomienia do 12 °C. Jeżeli tryb jest ustawiony na Wyłączone, a czujnik pokaże 10 °C, aplikacja wyświetli sugestię. Tryb zmieniasz ręcznie przyciskiem w komunikacie.</p>
+            <button type="button" data-open-view="history">Otwórz historię temperatur</button>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-calibration">
+            <h2 id="guide-calibration" tabindex="-1">Kalibracja jednej lub kilku głowic</h2>
+            <p>W zakładce <strong>Kalibracja</strong> dodaj osobny wpis dla każdej głowicy, która ma być korygowana. Wskaż głowicę <code>climate.*</code>, czujnik odniesienia i numeryczną encję korekty urządzenia <code>number.*</code>. Czujnik i głowica muszą podawać temperaturę w tej samej jednostce.</p>
+            <p class="guide-example"><strong>Przykład dwóch głowic w salonie.</strong> W obu wpisach wybierz ten sam czujnik pokoju. Każda głowica ma własną encję <code>climate.*</code> i własną encję korekty. Odznacz <strong>Kalibruj tę głowicę</strong> w wybranym wpisie, aby zachować konfigurację bez wysyłania korekt do tego urządzenia.</p>
+            <p>Proces odejmuje dotychczasową korektę od odczytu głowicy, porównuje wynik z czujnikiem pokojowym i zaokrągla różnicę w dół do pełnej jednostki. Przykładowo głowica raportuje 23 °C przy korekcie +1 °C, a czujnik pokoju 20 °C. Nowa korekta wyniesie −2 °C, o ile mieści się w zakresie i kroku encji urządzenia.</p>
+            <p>Ustawienia procesu określają minimalny odstęp między korektami, czas oczekiwania na potwierdzenie i limit ponowień. Brak danych, niedostępna głowica lub wartość poza zakresem są widoczne w diagnostyce. Przy kilku głowicach status każdej sprawdzisz osobno.</p>
+            <button type="button" data-open-view="calibration">Otwórz kalibrację</button>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-backups">
+            <h2 id="guide-backups" tabindex="-1">Kopia, przywracanie i migracja z Node-RED</h2>
+            <p><strong>Pobierz kopię konfiguracji</strong> zapisuje plik JSON ze strefami, harmonogramami, trybem, szablonami, sugestiami i konfiguracją kalibracji. Historia pomiarów jest przechowywana w Recorder w Home Assistant.</p>
+            <ol>
+              <li>Aby przywrócić kopię, w <strong>Konfiguracja → Konfiguracja i kopie</strong> wstrzymaj sterowanie i kalibrację. Jeśli pole importu jest nieaktywne, odczytaj powód nad polem i użyj przycisku wstrzymania.</li>
+              <li>Upuść plik JSON lub wybierz go przyciskiem. Import zastąpi bieżącą konfigurację aplikacji i pozostawi obie automatyki wstrzymane.</li>
+              <li>Po przeniesieniu na inną instalację sprawdź identyfikatory encji, harmonogram i tryb. Włącz używane automatyki osobno.</li>
+            </ol>
+            <p>Przycisk <strong>Importuj z encji Node-RED</strong> pojawia się, gdy kopia zawiera identyfikatory encji migracyjnych. Przenosi aktualny tryb, harmonogram i ustawienia z tych encji. Uruchom go, dopóki atrybuty źródłowe są dostępne, przy wstrzymanej automatyce Heating Manager.</p>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-widgets">
+            <h2 id="guide-widgets" tabindex="-1">Widżety na pulpicie Home Assistant</h2>
+            <ol>
+              <li>W zakładce <strong>Widżety</strong> wybierz <strong>Zainstaluj karty i integrację</strong>.</li>
+              <li>Kliknij <strong>Dopisz do configuration.yaml</strong>, aby dodać wpis <code>heating_manager:</code>, a potem uruchom ponownie Home Assistant.</li>
+              <li>Dodaj wyświetlony adres jako moduł JavaScript w zasobach pulpitu. Przy aktualizacji użyj aktualnego adresu z zakładki Widżety.</li>
+              <li>Wybierz kartę harmonogramu, historii temperatur lub diagnostyki. Sprawdź podgląd i skopiuj YAML do ręcznie dodanej karty na pulpicie.</li>
+            </ol>
+            <p>Karty korzystają z tego samego stanu co panel i wymagają konta administratora w Home Assistant. Podgląd w kreatorze służy do sprawdzania karty. Zmiany harmonogramu i trybu zapiszesz w panelu lub na zainstalowanej karcie.</p>
+            <button type="button" data-open-view="widgets">Otwórz widżety</button>
+          </article>
+
+          <article class="panel guide-chapter" aria-labelledby="guide-help">
+            <h2 id="guide-help" tabindex="-1">Rozwiązywanie problemów</h2>
+            <dl>
+              <dt>Cel jest widoczny, a nastawa głowicy się różni</dt>
+              <dd>Sprawdź, czy sterowanie jest aktywne i głowica jest dostępna. W Diagnostyce <strong>Oczekuje na potwierdzenie</strong> oznacza, że aplikacja czeka na stan urządzenia po wysłaniu polecenia.</dd>
+              <dt>Wykres pozostaje pusty</dt>
+              <dd>Potwierdź przypisanie właściwej encji i sprawdź, czy ma dane w Historii Home Assistant dla wybranego okresu. Dla starszych przebiegów sprawdź zakres przechowywania Recorder. Porównanie trybów obejmuje okres od rozpoczęcia ich rejestrowania przez aplikację.</dd>
+              <dt>Nie mogę zapisać harmonogramu</dt>
+              <dd>Przeczytaj komunikat pod edytorem. Przy zmianie grupowania wybierz plan źródłowy dla każdej grupy z rozbieżnościami. Jeżeli problem dotyczy temperatury, sprawdź jednostkę, zakres i krok encji termostatu.</dd>
+              <dt>Kalibracja pozostaje wstrzymana</dt>
+              <dd>Sprawdź przełącznik procesu i przełącznik danej głowicy. Jeśli oba są aktywne, sprawdź odczyt czujnika, temperaturę regulatora i stan encji korekty. Zmiana korekty między cyklami podlega ustawionemu minimalnemu odstępowi.</dd>
+            </dl>
+            <button type="button" data-open-view="diagnostics">Otwórz diagnostykę</button>
+          </article>
+        </div>
       </div>
     </section>
   </main>

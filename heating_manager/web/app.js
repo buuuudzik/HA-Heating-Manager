@@ -21,7 +21,7 @@ const tags = {
 }
 const titles = {
   schedule:'Sterowanie ogrzewaniem',history:'Historia temperatur',calibration:'Kalibracja głowic',
-  diagnostics:'Diagnostyka ogrzewania',widgets:'Widżety Home Assistant',settings:'Ustawienia ogrzewania',
+  diagnostics:'Diagnostyka ogrzewania',widgets:'Widżety Home Assistant',settings:'Ustawienia ogrzewania',guide:'Przewodnik',
 }
 const modes = {off:'Wyłączone',schedule:'Harmonogram',vacation:'Wyjazd',cozy:'Komfort'}
 const get = id => document.getElementById(id)
@@ -147,13 +147,29 @@ async function action(operation,data,message) {
   }
 }
 
-for (const button of nav) button.addEventListener('click',() => {
-  if (page === button.dataset.view) return
-  page = button.dataset.view
+function openView(view) {
+  if (page === view) return
+  page = view
   get('main-view').scrollTop = 0
   notify('')
   render()
-})
+}
+
+for (const button of nav) button.addEventListener('click',() => openView(button.dataset.view))
+for (const button of document.querySelectorAll('[data-open-view]')) {
+  button.addEventListener('click',() => {
+    const view = button.dataset.openView
+    openView(view)
+    nav.find(item => item.dataset.view === view)?.focus({preventScroll:true})
+  })
+}
+for (const button of document.querySelectorAll('[data-guide-target]')) {
+  button.addEventListener('click',() => {
+    const heading = get(button.dataset.guideTarget)
+    heading.scrollIntoView({block:'start'})
+    heading.focus({preventScroll:true})
+  })
+}
 get('scheduleEnabled').addEventListener('change',event => {
   void action('automation',{automation:{...state.automation,schedule:event.target.checked}},'Zapisano ustawienia sterowania.')
 })

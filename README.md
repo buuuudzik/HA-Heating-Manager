@@ -16,6 +16,8 @@ Heating Manager combines room-by-room heating schedules, radiator valve calibrat
 3. For an existing Node-RED installation, import your room configuration first. Set `migration.modeEntity` and `migration.scheduleEntity` to the existing helpers, then select **Importuj z encji Node-RED** to copy the active mode, schedule, and zone and suggestion settings. Do this while the source attributes are still available.
 4. Review the schedule and entity readings. Stop the old Node-RED scheduling and calibration flows before enabling the equivalent controls in **Konfiguracja** and **Kalibracja**.
 
+Use the **Przewodnik** button in the app header for worked examples, an explanation of the charts and heating modes, and troubleshooting steps.
+
 ## Zones and entities
 
 Open **Konfiguracja → Strefy i encje** to set the outdoor sensor and edit zone names, thermostats, room temperatures, and valve readings. Start typing an entity ID to see suggestions with friendly names, current states and units. To add a manually controlled reading, choose **Utwórz pomocnik**, enter a name and initial value, and save the zone or outdoor sensor. Home Assistant creates a persistent numeric helper. A physical thermostat comes from the device integration. Edit the active schedule, temperature presets, and day grouping under **Harmonogram**.
