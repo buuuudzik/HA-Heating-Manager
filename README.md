@@ -12,9 +12,13 @@ Heating Manager combines room-by-room heating schedules, radiator valve calibrat
 ## Install
 
 1. Use the button above, then install **Heating Manager** from the app store on a Supervisor-managed Home Assistant installation.
-2. Start the app and open its web UI. Under **Konfiguracja**, import a version 1 configuration by dropping the JSON onto the backup area or choosing **Wybierz plik JSON**. Start with [the example](examples/basic.json) or your own backup.
+2. Start the app and open its web UI. Under **Konfiguracja → Strefy i encje**, add a zone and choose its thermostat and readings from Home Assistant's suggestions. You can also import a version 1 configuration by dropping [the example](examples/basic.json) or your own backup onto the backup area.
 3. For an existing Node-RED installation, import your room configuration first. Set `migration.modeEntity` and `migration.scheduleEntity` to the existing helpers, then select **Importuj z encji Node-RED** to copy the active mode, schedule, and zone and suggestion settings. Do this while the source attributes are still available.
 4. Review the schedule and entity readings. Stop the old Node-RED scheduling and calibration flows before enabling the equivalent controls in **Konfiguracja**.
+
+## Zones and entities
+
+Open **Konfiguracja → Strefy i encje** to set the outdoor sensor and edit zone names, thermostats, room temperatures, valve readings, and calibration entities. Start typing an entity ID to see suggestions with friendly names and units. To add a manually controlled reading, choose **Utwórz pomocnik**, enter a name and initial value, and save the zone or outdoor sensor. Home Assistant creates a persistent numeric helper. A physical thermostat and its calibration control must come from the device integration. Edit the active schedule, temperature presets, and day grouping under **Harmonogram**.
 
 ## Dashboard cards
 

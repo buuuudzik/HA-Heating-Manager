@@ -2,7 +2,7 @@
   "domain": "heating_manager",
   "name": "Heating Manager",
   "documentation": "https://github.com/buuuudzik/HA-Heating-Manager",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "iot_class": "local_push",
   "dependencies": ["websocket_api"],
   "codeowners": ["@buuuudzik"]

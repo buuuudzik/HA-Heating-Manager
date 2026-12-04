@@ -1,4 +1,5 @@
 import {updateView} from './heating-manager.js'
+import {setupZoneEditor} from './zone-editor.js'
 
 customElements.define('ha-card',class extends HTMLElement {
   constructor() {
@@ -19,6 +20,7 @@ const get = id => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
 let state, page = 'schedule', busy = false, connectionError, writes = 0, writeVersion = 0
 const views = new Map()
+const renderZoneEditor = setupZoneEditor({get,request,update})
 
 async function request(path,body,signal) {
   const options = body === undefined ? {signal} : {
@@ -50,6 +52,7 @@ function render() {
     button.setAttribute('aria-pressed',String(active))
     get(button.dataset.view).hidden = !active
   }
+  renderZoneEditor(page === 'settings',state)
   const disabled = !state || busy || !!connectionError
   get('backup').disabled = disabled
   get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
@@ -96,6 +99,7 @@ async function action(operation,data,message) {
   render()
   try {
     await update(operation,{revision,...data})
+    if (operation === 'import') get('reload-zone-config').click()
     notify(message)
   } catch (error) {
     notify(error.message)

@@ -206,6 +206,30 @@ export async function createRuntime({ha,file,now = Date.now}) {
       return () => listeners.delete(listener)
     },
     backup: () => structuredClone(config),
+    entityCatalog: () => Object.values(states).filter(({entity_id}) =>
+      /^(climate|sensor|number|input_number)\./.test(entity_id)).map(({entity_id,attributes}) => ({
+        id:entity_id,name:attributes?.friendly_name ?? entity_id,
+        unit:attributes?.unit_of_measurement,deviceClass:attributes?.device_class,
+      })),
+    async createHelper({name,kind,value} = {}) {
+      const title = typeof name === 'string' ? name.trim() : ''
+      const limits = kind === 'temperature' ? {min:-60,max:100,step:0.1,unit_of_measurement:'°C',icon:'mdi:thermometer'}
+        : kind === 'percentage' ? {min:0,max:100,step:1,unit_of_measurement:'%',icon:'mdi:percent'} : null
+      if (!connected) throw new Error('Najpierw połącz aplikację z Home Assistant.')
+      if (!title || title.length > 100 || !limits || !Number.isFinite(value) || value < limits.min || value > limits.max) {
+        throw new Error('Sprawdź nazwę i wartość początkową pomocnika.')
+      }
+      const existing = new Set(Object.keys(states))
+      const created = await ha.call('input_number/create',{name:title,mode:'box',initial:value,...limits})
+      const snapshot = await ha.call('get_states')
+      const matches = snapshot.filter(entry => entry.entity_id?.startsWith('input_number.') &&
+        !existing.has(entry.entity_id) && entry.attributes?.friendly_name === title)
+      const suggestedId = 'input_number.'+created?.id
+      const helper = matches.find(entry => entry.entity_id === suggestedId) ?? (matches.length === 1 ? matches[0] : null)
+      if (!helper) throw new Error('Home Assistant utworzył pomocnika. Wybierz jego encję z listy przed zapisem strefy.')
+      states[helper.entity_id] ??= helper
+      return {id:helper.entity_id,name:title,unit:limits.unit_of_measurement}
+    },
     historyEntities: () => [...relevant],
     mutate(operation,body) {
       return serialize(async () => {
@@ -216,6 +240,12 @@ export async function createRuntime({ha,file,now = Date.now}) {
           next = {...config,mode:body.mode}
         } else if (operation === 'data') {
           next = {...config,...validateData(body.data)}
+        } else if (operation === 'configuration') {
+          if (!Array.isArray(body.zones) || !Array.isArray(body.calibrationZones)) {
+            throw new Error('Brak konfiguracji stref.')
+          }
+          next = parseBackup({...config,zones:body.zones,outdoorTemperature:body.outdoorTemperature || undefined,
+            calibration:{...config.calibration,zones:body.calibrationZones}})
         } else if (operation === 'automation') {
           next = parseBackup({...config,automation:body.automation})
         } else if (operation === 'import') {
@@ -240,6 +270,29 @@ export async function createRuntime({ha,file,now = Date.now}) {
           calibration = new Map()
           storedHeating = undefined
         }
+        if (operation === 'configuration') {
+          const priorContext = context.get(CONTEXT_KEY)
+          const retained = new Set(next.zones.filter(zone => config.zones.some(old =>
+            old.key === zone.key && old.climate === zone.climate)).map(zone => zone.key))
+          if (priorContext) {
+            context = new Map(context)
+            context.set(CONTEXT_KEY,{
+              ...priorContext,
+              lastCommands:Object.fromEntries(Object.entries(priorContext.lastCommands).filter(([key]) => retained.has(key))),
+              powerCommands:Object.fromEntries(Object.entries(priorContext.powerCommands ?? {}).filter(([key]) => retained.has(key))),
+              deferredZones:priorContext.deferredZones?.filter(key => retained.has(key)),
+              startupPendingZones:priorContext.startupPendingZones?.filter(key => retained.has(key)),
+            })
+          }
+          if (storedHeating) storedHeating = {...storedHeating,zones:Object.fromEntries(
+            Object.entries(storedHeating.zones ?? {}).filter(([key]) => retained.has(key)),
+          )}
+          const calibrationKeys = new Set(next.calibration.zones.filter(zone =>
+            config.calibration.zones.some(old => old.entityId === zone.entityId &&
+              old.remoteTempEntityId === zone.remoteTempEntityId && old.calibrationEntityId === zone.calibrationEntityId)
+          ).map(zone => 'heatingCalibration.zone.'+zone.calibrationEntityId))
+          calibration = new Map([...calibration].filter(([key]) => calibrationKeys.has(key)))
+        }
         if (operation === 'migrate') storedHeating = states[config.migration.scheduleEntity].attributes.heating
         if (next.automation.schedule && !config.automation.schedule) initial = true
         recordMode(next.mode)
@@ -250,7 +303,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
           throw failure
         }
         config = next
-        if (operation === 'import') {
+        if (operation === 'import' || operation === 'configuration') {
           index()
           writeErrors.clear()
         }

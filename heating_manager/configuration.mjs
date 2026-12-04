@@ -9,6 +9,7 @@ export const defaults = {
 }
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const entity = (value, domain) => typeof value === 'string' && new RegExp('^'+domain+'\\.[a-z0-9_]+$').test(value)
+const readingEntity = value => entity(value,'(?:sensor|input_number)')
 const finiteFields = (value, keys) => object(value) && keys.every(key => Number.isFinite(value[key]))
 const temperatures = ['vacationTemperature','cozyMinimumTemperature','cozyBoost']
 const groupings = ['individual','weekdays','weekend','weekdays_weekend','week']
@@ -46,17 +47,17 @@ export function parseBackup(value) {
   const calibrationZones = value.calibration?.zones ?? []
   if (!Array.isArray(zones) || !zones.every(zone => object(zone) && validKey(zone.key) &&
     typeof zone.name === 'string' && zone.name.trim() && entity(zone.climate,'climate') &&
-    (zone.temperatureSensor === undefined || entity(zone.temperatureSensor,'sensor')) &&
-    (zone.valveSensor === undefined || (entity(zone.valveSensor?.entity,'sensor') &&
+    (zone.temperatureSensor === undefined || readingEntity(zone.temperatureSensor)) &&
+    (zone.valveSensor === undefined || (readingEntity(zone.valveSensor?.entity) &&
       ['position','heating_demand'].includes(zone.valveSensor.kind))) &&
     finiteFields(zone.settings,temperatures)) ||
     !unique(zones.map(zone => zone.key)) || !unique(zones.map(zone => zone.climate))) {
     throw new Error('Sprawdź klucze, encje i ustawienia temperatury stref.')
   }
-  if (outdoorTemperature !== undefined && !entity(outdoorTemperature,'sensor')) throw new Error('Nieprawidłowy czujnik zewnętrzny.')
+  if (outdoorTemperature !== undefined && !readingEntity(outdoorTemperature)) throw new Error('Nieprawidłowy czujnik zewnętrzny.')
   if (!Array.isArray(calibrationZones) || !calibrationZones.every(zone =>
     typeof zone?.name === 'string' && entity(zone.entityId,'climate') &&
-    entity(zone.remoteTempEntityId,'sensor') && entity(zone.calibrationEntityId,'number')) ||
+    readingEntity(zone.remoteTempEntityId) && entity(zone.calibrationEntityId,'number')) ||
     !unique(calibrationZones.map(zone => zone.calibrationEntityId))) throw new Error('Nieprawidłowe strefy kalibracji.')
   if (!finiteFields(settings,['intervalMinutes','retryIntervalSeconds','maxAttempts','minOffset','maxOffset']) ||
     settings.intervalMinutes <= 0 || settings.retryIntervalSeconds <= 0 || !Number.isInteger(settings.maxAttempts) ||

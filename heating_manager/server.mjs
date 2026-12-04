@@ -10,6 +10,7 @@ const home = '/homeassistant'
 const web = new Map([
   ['/', ['index.html','text/html']],
   ['/app.js',['app.js','application/javascript']],
+  ['/zone-editor.js',['zone-editor.js','application/javascript']],
   ['/style.css',['style.css','text/css']],
   ['/heating-manager.js',['heating-manager.js','application/javascript']],
 ])
@@ -70,6 +71,10 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
     try {
       if (method === 'GET' && pathname === '/api/live') return stream(runtime,response)
       if (method === 'GET' && pathname === '/api/state') return json(response,200,runtime.view())
+      if (!local && method === 'GET' && pathname === '/api/configuration') {
+        return json(response,200,{revision:runtime.view().revision,config:runtime.backup()})
+      }
+      if (!local && method === 'GET' && pathname === '/api/entities') return json(response,200,runtime.entityCatalog())
       if (!local && method === 'GET' && pathname === '/api/backup') return json(response,200,runtime.backup())
       if (!local && method === 'POST' && pathname === '/api/install') {
         if (dev) throw new Error('Instalacja kart jest dostępna w dodatku HA.')
@@ -91,12 +96,14 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (method === 'POST' && pathname.startsWith('/api/')) {
         const operation = pathname.slice(5)
-        const allowed = local ? ['mode','data'] : ['mode','data','automation','import','migrate']
+        const allowed = local ? ['mode','data'] : ['mode','data','automation','import','migrate','configuration','helper']
         if (allowed.includes(operation)) {
           if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(response,415,{error:'Oczekiwano application/json.'})
           }
-          return json(response,200,await runtime.mutate(operation,await body(request)))
+          const data = await body(request)
+          return json(response,200,operation === 'helper'
+            ? await runtime.createHelper(data) : await runtime.mutate(operation,data))
         }
       }
       if (!local && method === 'GET' && web.has(pathname)) {

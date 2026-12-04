@@ -13,6 +13,7 @@
     <symbol id="icon-schedule" viewBox="0 0 24 24"><path d="M4 5h16v16H4zm0 5h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"></path></symbol>
     <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 3v17h18M6 15l4-5 4 3 6-7"></path></symbol>
     <symbol id="icon-diagnostics" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"></path></symbol>
+    <symbol id="icon-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
     <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2 M11 4v4m-5 2v4m8 2v4"></path></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"></path></symbol>
     <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"></path></symbol>
@@ -39,6 +40,104 @@
     <section id="diagnostics" hidden></section>
     <section id="settings" hidden>
       <div class="settings">
+        <details id="zone-settings">
+        <summary>Strefy i encje</summary>
+        <p>Wybierz głowice, czujniki i encje kalibracji. Podpowiedzi pochodzą z Home Assistant.</p>
+        <button id="reload-zone-config" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Odśwież strefy i podpowiedzi</button>
+        <p id="zone-message" role="status" hidden></p>
+        <form id="outdoor-form">
+          <div class="field">
+            <label for="outdoor-entity">Temperatura zewnętrzna</label>
+            <div class="entity-input">
+              <input id="outdoor-entity" name="outdoor" list="temperature-entities" aria-describedby="outdoor-help" autocomplete="off">
+              <button type="button" data-helper="temperature" data-target="outdoor-entity"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+            </div>
+            <small id="outdoor-help">Źródło temperatury na wykresach i w sugestiach zmiany trybu. Wybierz czujnik temperatury lub pomocnik liczbowy z jednostką °C albo °F. Pozostaw puste, jeśli aplikacja ma działać bez pomiaru na zewnątrz.</small>
+          </div>
+          <button type="submit">Zapisz czujnik zewnętrzny</button>
+        </form>
+        <div class="field">
+          <label for="zone-picker">Wybierz strefę</label>
+          <select id="zone-picker" aria-describedby="zone-picker-help"></select>
+          <small id="zone-picker-help">Każda strefa ma własną głowicę i tygodniowy harmonogram. Wybierz istniejącą strefę lub użyj opcji „Nowa strefa”.</small>
+        </div>
+        <form id="zone-form">
+          <div class="field">
+            <label for="zone-name">Nazwa strefy</label>
+            <input id="zone-name" name="name" required maxlength="100" aria-describedby="zone-name-help">
+            <small id="zone-name-help">Nazwa pomieszczenia widoczna na wykresach i kartach, np. „Biuro”. Zmiana nazwy zachowuje dotychczasowy harmonogram strefy.</small>
+          </div>
+          <div class="field">
+            <label for="zone-climate">Głowica lub termostat</label>
+            <input id="zone-climate" name="climate" list="climate-entities" required aria-describedby="zone-climate-help" autocomplete="off">
+            <small id="zone-climate-help">Encja <code>climate.*</code> sterująca ogrzewaniem strefy. Aplikacja odczytuje z niej nastawę i stan, a po włączeniu automatyki wysyła jej polecenia. Każda głowica może należeć do jednej strefy.</small>
+          </div>
+          <div class="field">
+            <label for="zone-temperature">Temperatura pomieszczenia</label>
+            <div class="entity-input">
+              <input id="zone-temperature" name="temperature" list="temperature-entities" aria-describedby="zone-temperature-help" autocomplete="off">
+              <button type="button" data-helper="temperature" data-target="zone-temperature"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+            </div>
+            <small id="zone-temperature-help">Zewnętrzny wobec głowicy odczyt z pomieszczenia. Zasila wykres temperatury i może służyć jako punkt odniesienia do kalibracji. Puste pole pozostawia strefę bez osobnego odczytu pomieszczenia.</small>
+          </div>
+          <div class="field">
+            <label for="zone-valve">Odczyt zaworu</label>
+            <div class="entity-input">
+              <input id="zone-valve" name="valve" list="valve-entities" aria-describedby="zone-valve-help" autocomplete="off">
+              <button type="button" data-helper="percentage" data-target="zone-valve"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+            </div>
+            <small id="zone-valve-help">Opcjonalny procent otwarcia zaworu lub zapotrzebowania na ciepło. Trafia do podglądu i analizy zbiorczej. Wybierz źródło ze skalą od 0 do 100%.</small>
+          </div>
+          <div class="field">
+            <label for="zone-valve-kind">Rodzaj odczytu zaworu</label>
+            <select id="zone-valve-kind" name="valveKind" aria-describedby="zone-valve-kind-help">
+              <option value="position">Pozycja zaworu</option>
+              <option value="heating_demand">Zapotrzebowanie na ciepło (PI heating demand)</option>
+            </select>
+            <small id="zone-valve-kind-help">Pozycja opisuje otwarcie zaworu, a zapotrzebowanie określa żądanie grzania wyliczone przez regulator. Wybór określa, w której grupie pojawi się odczyt w analizie.</small>
+          </div>
+          <div class="field">
+            <label for="zone-calibration">Korekta temperatury głowicy</label>
+            <input id="zone-calibration" name="calibration" list="calibration-entities" aria-describedby="zone-calibration-help" autocomplete="off">
+            <small id="zone-calibration-help">Encja <code>number.*</code> urządzenia, która zmienia jego lokalną korektę temperatury. Wybierz encję typu <code>local_temperature_calibration</code> lub jej odpowiednik. Puste pole wyłącza kalibrację tej głowicy.</small>
+          </div>
+          <div class="field">
+            <label for="zone-reference">Temperatura odniesienia do kalibracji</label>
+            <div class="entity-input">
+              <input id="zone-reference" name="reference" list="temperature-entities" aria-describedby="zone-reference-help" autocomplete="off">
+              <button type="button" data-helper="temperature" data-target="zone-reference"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Utwórz pomocnik</button>
+            </div>
+            <small id="zone-reference-help">Odczyt, do którego aplikacja dopasowuje temperaturę głowicy. Możesz wskazać inny czujnik niż na wykresie. Użyj tej samej jednostki co głowica. Puste pole używa temperatury pomieszczenia, jeśli skonfigurowano korektę.</small>
+          </div>
+          <button type="submit">Zapisz strefę</button>
+          <small>Temperatury trybów i grupy dni ustawisz przez edycję strefy w zakładce Harmonogram.</small>
+        </form>
+        <datalist id="climate-entities"></datalist>
+        <datalist id="temperature-entities"></datalist>
+        <datalist id="valve-entities"></datalist>
+        <datalist id="calibration-entities"></datalist>
+        <dialog id="helper-dialog">
+          <form id="helper-form">
+            <h2>Nowy pomocnik liczbowy</h2>
+            <p>Home Assistant utworzy encję <code>input_number.*</code>. Wartość zmieniasz ręcznie w Home Assistant lub przez własną automatykę.</p>
+            <div class="field">
+              <label for="helper-name">Nazwa pomocnika</label>
+              <input id="helper-name" name="name" required maxlength="100" aria-describedby="helper-name-help">
+              <small id="helper-name-help">Home Assistant pokaże tę nazwę w ustawieniach i użyje jej do wyznaczenia identyfikatora encji.</small>
+            </div>
+            <div class="field">
+              <label for="helper-value">Wartość początkowa</label>
+              <input id="helper-value" name="value" type="number" required aria-describedby="helper-value-help">
+              <small id="helper-value-help"></small>
+            </div>
+            <p id="helper-message" role="status" hidden></p>
+            <div class="actions">
+              <button type="submit">Utwórz i wstaw encję</button>
+              <button type="button" id="helper-cancel">Anuluj</button>
+            </div>
+          </form>
+        </dialog>
+        </details>
         <h2>Sterowanie</h2>
         <label><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
         <label><input id="calibrationEnabled" type="checkbox" disabled> Kalibruj głowice</label>

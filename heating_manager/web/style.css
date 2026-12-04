@@ -59,3 +59,29 @@ button:not(:disabled) .icon {color:var(--primary-color)}
   border-color:var(--primary-color);outline:1px solid var(--primary-color);
   background:color-mix(in srgb,var(--primary-color) 9%,var(--card-background-color));
 }
+#outdoor-form,#zone-form {
+  margin:12px 0 20px;padding:14px;border:1px solid var(--divider-color);
+  border-radius:10px;display:grid;gap:12px;justify-items:start;
+}
+.field {width:100%;display:grid;gap:5px}
+.field label {font-weight:600;padding:0}
+.field small,#zone-form > small {color:var(--secondary-text-color);line-height:1.45}
+.field input,.field select {
+  font:inherit;padding:8px 10px;min-height:40px;box-sizing:border-box;
+  background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);
+  border-radius:8px;width:min(100%,36rem);
+}
+.entity-input {display:flex;flex-wrap:wrap;gap:8px}
+#helper-dialog {
+  color:var(--primary-text-color);background:var(--card-background-color);
+  border:1px solid var(--divider-color);border-radius:14px;max-width:min(32rem,85vw);
+}
+#helper-dialog::backdrop {background:#0b141a80}
+#helper-form {display:grid;gap:12px}
+#helper-form > :is(h2,p,.actions) {margin:0}
+#zone-message,#helper-message {color:var(--primary-color)}
+
+#zone-settings {margin-bottom:20px}
+#zone-settings > summary {cursor:pointer;font-size:1.15rem;font-weight:650}
+
+.entity-input button,#reload-zone-config {display:flex;align-items:center;gap:.45em}

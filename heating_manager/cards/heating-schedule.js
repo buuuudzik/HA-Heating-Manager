@@ -44,9 +44,9 @@ const GROUPINGS = [
   ["week", "Cały tydzień razem"],
 ];
 const SETTINGS_FIELDS = [
-  ["vacationTemperature", "Temperatura wyjazdowa (°C)"],
-  ["cozyMinimumTemperature", "Minimum komfortu (°C)"],
-  ["cozyBoost", "Dodatek komfortu (°C)"],
+  ["vacationTemperature", "Temperatura wyjazdowa (°C)", "Stała nastawa w trybie Wyjazd, niezależna od dnia i godziny."],
+  ["cozyMinimumTemperature", "Minimum komfortu (°C)", "Dolna granica nastawy w trybie Komfort po doliczeniu dodatku."],
+  ["cozyBoost", "Dodatek komfortu (°C)", "Różnica doliczana do każdej nastawy z harmonogramu w trybie Komfort."],
 ];
 
 function dayGroups(grouping) {
@@ -2155,17 +2155,19 @@ class HeatingSchedule extends LitElement {
               <label class="repair-settings"><input type="checkbox" ?checked=${!!draft.repairSettings}
                 ?disabled=${this.busy} @change=${(event) => { draft.repairSettings = event.target.checked; draft.settingsChanged = true; this.requestUpdate(); }}>
                 Zastąp nieprawidłowe ustawienia stref nowym obiektem</label>` : ""}
-            ${SETTINGS_FIELDS.map(([key, label]) => html`<label>${label}
+            ${SETTINGS_FIELDS.map(([key, label, description]) => html`<label>${label}
               <input type="number" step="any" .value=${draft.settings[key]} ?disabled=${this.busy}
+                aria-describedby=${"schedule-help-"+key}
                 @input=${(event) => { draft.settings[key] = event.target.value; draft.settingsChanged = true; this.requestUpdate(); }}>
+              <small id=${"schedule-help-"+key}>${description}</small>
             </label>`)}
             <label>Grupowanie dni
-              <select ?disabled=${this.busy} @change=${(event) => this.setGrouping(event.target.value)}>
+              <select aria-describedby="schedule-grouping-help" ?disabled=${this.busy} @change=${(event) => this.setGrouping(event.target.value)}>
                 <option value="" ?selected=${!this.groupingKnown}>Nieznane — wybierz grupowanie</option>
                 ${GROUPINGS.map(([key, label]) => html`<option value=${key} ?selected=${draft.grouping === key}>${label}</option>`)}
               </select>
             </label>
-            <small>Zmiany ustawień i harmonogramu zostaną zapisane razem. Dodatek komfortu dotyczy różnicy temperatur.</small>
+            <small id="schedule-grouping-help">Dni z tej samej grupy mają wspólny plan. Jeśli obecnie się różnią, wybierz dzień, którego plan zastosujesz do całej grupy.</small>
           </div>
         </details>
         ${!draft.groupingPresent ? html`<small class="warning">Grupowanie nie zostało jeszcze opublikowane; dni są edytowane osobno.</small>` :

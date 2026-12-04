@@ -167,3 +167,47 @@ test('the ingress panel can load and restore a backup before Home Assistant conn
     await rm(temp,{recursive:true,force:true})
   }
 })
+
+test('suggests entities, creates a Home Assistant numeric helper and links it without replacing the schedule', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-zones-'))
+  const ha = mock()
+  const helper = {entity_id:'input_number.office_temperature_2',state:'21',attributes:{
+    friendly_name:'Office manual temperature',unit_of_measurement:'°C',
+  }}
+  const calls = []
+  ha.call = async (type,data) => {
+    calls.push({type,data})
+    if (type === 'input_number/create') return {id:'office_temperature'}
+    if (type === 'get_states') return [...legacy.entities,helper]
+    throw new Error('Unexpected call '+type)
+  }
+  const runtime = await createRuntime({ha,file:join(temp,'data.json'),now:() => at})
+  try {
+    ha.socketSnapshot(legacy.entities)
+    const update = (operation,body) => runtime.mutate(operation,{revision:runtime.view().revision,...body})
+    await update('import',{config:{...template,schedule}})
+    const initialRevision = runtime.view().revision
+    assert.ok(runtime.entityCatalog().some(entity => entity.id === climate))
+    const result = await runtime.createHelper({kind:'temperature',name:'Office manual temperature',value:21})
+    assert.equal(result.id,helper.entity_id)
+    assert.deepEqual(calls[0],{type:'input_number/create',data:{
+      name:'Office manual temperature',mode:'box',initial:21,min:-60,max:100,step:0.1,
+      unit_of_measurement:'°C',icon:'mdi:thermometer',
+    }})
+    assert.equal(runtime.view().revision,initialRevision)
+    const zones = [{...template.zones[0],name:'Renamed office',temperatureSensor:result.id}]
+    const changed = await update('configuration',{
+      outdoorTemperature:result.id,zones,calibrationZones:template.calibration.zones,
+    })
+    assert.equal(changed.heating.zones.office.name,'Renamed office')
+    assert.equal(changed.heating.zones.office.currentTemperature,21)
+    assert.equal(changed.heating.outdoorTemperature.temperature,21)
+    assert.equal(changed.schedule.office.fri[30],22)
+    assert.ok(runtime.historyEntities().includes(result.id))
+    await assert.rejects(runtime.createHelper({kind:'percentage',name:'Valve',value:120}),/wartość/)
+    assert.equal(calls.length,2)
+  } finally {
+    await runtime.stop()
+    await rm(temp,{recursive:true,force:true})
+  }
+})
