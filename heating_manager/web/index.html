@@ -45,9 +45,12 @@
         <h2>Konfiguracja i kopie</h2>
         <div class="actions">
           <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>
-          <button id="import" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Importuj plik JSON</button>
-          <input id="file" type="file" accept=".json,application/json" hidden>
           <button id="migrate" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Importuj z encji Node-RED</button>
+        </div>
+        <div id="backup-drop" class="backup-drop" data-disabled="true">
+          <button id="import" type="button" aria-describedby="backup-drop-label" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Wybierz plik JSON</button>
+          <span id="backup-drop-label">Lub upuść tutaj kopię Heating Manager (.json)</span>
+          <input id="file" type="file" accept=".json,application/json" hidden>
         </div>
         <h2>Karty pulpitu</h2>
         <button id="install" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Zainstaluj pliki kart i integracji</button>

@@ -48,3 +48,14 @@ h1 .icon {color:var(--primary-color);width:1em;height:1em}
 .connection .icon[data-status=online] {color:var(--primary-color)}
 .connection .icon[data-status=error] {color:#b43e32}
 button:not(:disabled) .icon {color:var(--primary-color)}
+.backup-drop {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;
+  min-height:72px;padding:12px;border:1px dashed var(--divider-color);border-radius:8px;
+  color:var(--secondary-text-color);text-align:center;
+}
+.backup-drop button {display:flex;align-items:center;gap:.45em}
+.backup-drop[data-disabled=true] {opacity:.65}
+.backup-drop[data-disabled=false].dragging {
+  border-color:var(--primary-color);outline:1px solid var(--primary-color);
+  background:color-mix(in srgb,var(--primary-color) 9%,var(--card-background-color));
+}

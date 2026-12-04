@@ -53,6 +53,7 @@ function render() {
   const disabled = !state || busy || !!connectionError
   get('backup').disabled = disabled
   get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
+  get('backup-drop').dataset.disabled = String(get('import').disabled)
   get('migrate').hidden = !state?.hasMigration
   get('migrate').disabled = get('import').disabled || !state?.connected
   for (const name of ['schedule','calibration']) {
@@ -113,18 +114,50 @@ for (const name of ['schedule','calibration']) get(name+'Enabled').addEventListe
   void action('automation',{automation:{...state.automation,[name]:event.target.checked}},'Zapisano ustawienia sterowania.')
 })
 get('import').addEventListener('click',() => get('file').click())
-get('file').addEventListener('change',async event => {
-  const [file] = event.target.files
-  event.target.value = ''
-  if (!file) return
+async function restoreBackup(files) {
+  if (get('import').disabled || !files.length) return
+  if (files.length !== 1) {
+    notify('Wybierz jedną kopię konfiguracji.')
+    return
+  }
+  const [file] = files
   try {
     if (file.size > 1024*1024) throw new Error('Plik przekracza 1 MB.')
-    const config = JSON.parse(await file.text())
-    await action('import',{config},'Zaimportowano konfigurację.')
+    let config
+    try {
+      config = JSON.parse(await file.text())
+    } catch {
+      throw new Error('Nie można odczytać kopii. Wybierz poprawny plik JSON.')
+    }
+    if (!get('import').disabled) await action('import',{config},'Zaimportowano konfigurację.')
   } catch (error) {
     notify(error.message)
   }
+}
+
+get('file').addEventListener('change',event => {
+  const files = Array.from(event.target.files)
+  event.target.value = ''
+  void restoreBackup(files)
 })
+
+const dropZone = get('backup-drop')
+dropZone.addEventListener('dragover',event => {
+  if (!event.dataTransfer.types.includes('Files')) return
+  event.preventDefault()
+  const enabled = !get('import').disabled
+  event.dataTransfer.dropEffect = enabled ? 'copy' : 'none'
+  dropZone.classList.toggle('dragging',enabled)
+})
+dropZone.addEventListener('dragleave',event => {
+  if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('dragging')
+})
+dropZone.addEventListener('drop',event => {
+  event.preventDefault()
+  dropZone.classList.remove('dragging')
+  void restoreBackup(Array.from(event.dataTransfer.files))
+})
+
 get('migrate').addEventListener('click',() => void action('migrate',{},'Zaimportowano harmonogram, ustawienia i tryb.'))
 get('install').addEventListener('click',() => void action('install',{},'Zainstalowano pliki kart oraz integrację.'))
 get('backup').addEventListener('click',async () => {
