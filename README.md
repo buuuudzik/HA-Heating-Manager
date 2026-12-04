@@ -43,6 +43,10 @@ Use the **Guide (?)** button in the app header for worked examples, an explanati
 
 Open **Settings → Zones and entities** to set the outdoor sensor and edit zone names, thermostats, room temperatures, and valve readings. Start typing an entity ID to see suggestions with friendly names, current states and units. To add a manually controlled reading, choose **Create helper**, enter a name and initial value, and save the zone or outdoor sensor. Home Assistant creates a persistent numeric helper. A physical thermostat comes from the device integration. Edit the active schedule, temperature presets, and day grouping under **Schedule**.
 
+### Room overrides
+
+In **Schedule**, open a room and choose **Force comfort · 4 h**, **Turn off · 24 h**, or **Turn off until resumed**. Forced comfort uses the room’s existing comfort rule: the higher of its comfort minimum and the scheduled temperature plus the configured boost. The override applies only to that room. **Return to global mode** clears it early, and timed overrides expire automatically. Global **Off** and pausing schedule automation take precedence. Overrides survive app restarts and are stored in the app’s runtime data.
+
 ## Calibration
 
 Open **Calibration** to configure each thermostat independently. Select its climate entity, room reference sensor, and numeric correction entity provided by the device integration. Multiple thermostats can share a zone and reference sensor. You can leave a thermostat out of the list or disable only its entry. The calibration worker runs in a separate process with its own event handling, retry state, and global switch. Existing calibration entries from a previous app version or backup stay enabled unless they were explicitly disabled.

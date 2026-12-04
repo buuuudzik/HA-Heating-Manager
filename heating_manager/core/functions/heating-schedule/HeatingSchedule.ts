@@ -101,12 +101,14 @@ export class HeatingSchedule {
       mode: typeof modeValue === "string" ? modeValue : null,
       zones: {},
     };
+    const zoneMode = (zone: HeatingZone) => mode === "off" ? mode : this.config.zoneModes?.[zone.key] ?? mode;
+    const wantsPowerOff = mode === "off" || this.config.zones.some((zone) => zoneMode(zone) === "off");
     const entity = getEntityState(this.config.entities.state);
     const helperAvailable = entity && (entity.state === "on" || entity.state === "off");
     if (!helperAvailable) {
       summary.error = `Pomocnik ${this.config.entities.state} nie istnieje lub jest niedostępny`;
       this.log(summary.error);
-      if (mode !== "off") {
+      if (!wantsPowerOff) {
         this.store.set(CONTEXT_KEY, { lastCommands, powerCommands, deferredZones: previousDeferred, startupPendingZones: [...startupPending], summary });
         return { commands: [] };
       }
@@ -127,7 +129,7 @@ export class HeatingSchedule {
     if (invalidSchedule) {
       summary.error = "Nieprawidłowy atrybut schedule; nie zastępuję istniejących danych";
       this.log(summary.error);
-      if (mode !== "off" && !mayRestore) {
+      if (!wantsPowerOff && !mayRestore) {
         this.store.set(CONTEXT_KEY, { lastCommands, powerCommands, deferredZones: previousDeferred, startupPendingZones: [...startupPending], summary });
         return { commands: [] };
       }
@@ -140,7 +142,7 @@ export class HeatingSchedule {
     if (invalidSettings) {
       summary.error = "Nieprawidłowy atrybut zoneSettings; nie zastępuję istniejących danych";
       this.log(summary.error);
-      if (mode !== "off" && !mayRestore) {
+      if (!wantsPowerOff && !mayRestore) {
         this.store.set(CONTEXT_KEY, { lastCommands, powerCommands, deferredZones: previousDeferred, startupPendingZones: [...startupPending], summary });
         return { commands: [] };
       }
@@ -183,10 +185,11 @@ export class HeatingSchedule {
       return true;
     };
     zones.forEach((zone) => {
+      const effectiveMode = zoneMode(zone);
       const settings = zoneSettings[zone.key];
       const validSettings = this.isRecord(settings) ? settings : null;
-      const target = mode && mode !== "off" && validSettings && !invalidSchedule && !invalidSettings
-        ? this.targetTemperature(zone, validSettings, mode, schedule, day, slot)
+      const target = effectiveMode && effectiveMode !== "off" && validSettings && !invalidSchedule && !invalidSettings
+        ? this.targetTemperature(zone, validSettings, effectiveMode, schedule, day, slot)
         : undefined;
       const value = getEntityAttribute(zone.climate, "temperature");
       const current = numericValue(value);
@@ -203,6 +206,7 @@ export class HeatingSchedule {
       const valve = this.sensorReading(zone.valveSensor?.entity);
       heating.zones[zone.key] = {
         name: zone.name,
+        mode: effectiveMode ?? null,
         climate: zone.climate,
         temperatureSensor: zone.temperatureSensor ?? null,
         temperatureSensorState: typeof sensorValue === "string" ? sensorValue
@@ -229,17 +233,17 @@ export class HeatingSchedule {
         delete powerCommands[zone.key];
         power = undefined;
       }
-      if (!power && mode && mode !== "off" && this.isRecord(previous) &&
+      if (!power && effectiveMode && effectiveMode !== "off" && this.isRecord(previous) &&
           this.isRecord(previous.zones)) {
         const previousZone = previous.zones[zone.key];
         if (this.isRecord(previousZone) && previousZone.climate === zone.climate &&
-            (previous.mode === "off" || previousZone.restoreRequired === true)) {
+            ((previousZone.mode ?? previous.mode) === "off" || previousZone.restoreRequired === true)) {
           power = { climate: zone.climate, action: "off", confirmed: climateState === "off", restoreRequired: true };
         }
       }
-      if (startupCheck && mode && (!climateAvailable ||
-          (mode !== "off" && !power?.restoreRequired && current === null))) {
-        if (mode === "off") {
+      if (startupCheck && effectiveMode && (!climateAvailable ||
+          (effectiveMode !== "off" && !power?.restoreRequired && current === null))) {
+        if (effectiveMode === "off") {
           powerCommands[zone.key] = power ?? {
             climate: zone.climate, action: "off", confirmed: false, restoreRequired: true,
           };
@@ -254,15 +258,16 @@ export class HeatingSchedule {
         };
         return;
       }
-      if (mode === "off") {
+      if (effectiveMode === "off") {
         delete lastCommands[zone.key];
         const cancelPendingOn = power?.action === "on" && !power.confirmed &&
           power.sentAt !== undefined;
-        if (!power || power.action !== "off" || previousContext?.summary.mode !== "off") {
+        if (!power || power.action !== "off") {
           power = { climate: zone.climate, action: "off", confirmed: false, restoreRequired: true, forceSend: cancelPendingOn };
         }
-        if (startupCheck && climateAvailable && climateState !== "off") {
-          power = { ...power, confirmed: false, sentAt: undefined };
+        if (climateAvailable && climateState !== "off" &&
+            (startupCheck || (this.config.zoneModes?.[zone.key] === "off" && power.confirmed))) {
+          power = { ...power, confirmed: false, sentAt: startupCheck ? undefined : power.sentAt };
         }
         if (climateState === "off" && !power.forceSend) power = { ...power, confirmed: true };
         let deferred = false;
@@ -285,7 +290,11 @@ export class HeatingSchedule {
         };
         return;
       }
-      if (mode && power?.restoreRequired) {
+      if (effectiveMode === "cozy" && this.config.zoneModes?.[zone.key] === "cozy" &&
+          target !== undefined && climateState === "off" && !power?.restoreRequired) {
+        power = { climate: zone.climate, action: "on", confirmed: false, restoreRequired: true };
+      }
+      if (effectiveMode && power?.restoreRequired) {
         heating.zones[zone.key].restoreRequired = true;
         if (power.action === "off") {
           power = { climate: zone.climate, action: "on", confirmed: false, restoreRequired: true };
@@ -384,7 +393,7 @@ export class HeatingSchedule {
         reason,
         ...(last ? { lastCommand: last } : {}),
       };
-      if (startupCheck && mode && target !== undefined && climateAvailable &&
+      if (startupCheck && effectiveMode && target !== undefined && climateAvailable &&
           (current !== null || reason === "sent") && reason !== "deferred") startupPending.delete(zone.key);
     });
     this.store.set(CONTEXT_KEY, { lastCommands, powerCommands, deferredZones, startupPendingZones: [...startupPending], summary });

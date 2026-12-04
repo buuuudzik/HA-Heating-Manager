@@ -78,7 +78,7 @@ test('migrates the Node-RED schedule, evaluates local time and persists state wi
   }
 })
 
-test('card socket exposes live diagnostics and restricts writes to mode and schedule data', async () => {
+test('card socket exposes live diagnostics and restricts writes to modes, room overrides and schedule data', async () => {
   const temp = await mkdtemp(join(tmpdir(),'heating-manager-web-'))
   const ha = mock()
   const runtime = await createRuntime({ha,file:join(temp,'data.json'),now:() => at})
@@ -102,6 +102,10 @@ test('card socket exposes live diagnostics and restricts writes to mode and sche
     const result = await post('mode',{revision:runtime.view().revision,mode:'vacation'})
     assert.equal(result.status,200)
     assert.equal((await result.json()).mode,'vacation')
+    await runtime.mutate('import',{revision:runtime.view().revision,config:{...template,mode:'schedule'}})
+    const room = await post('zone-override',{revision:runtime.view().revision,zone:'office',action:'comfort'})
+    assert.equal(room.status,200)
+    assert.equal((await room.json()).zoneOverrides.office.mode,'cozy')
     assert.equal((await post('data',{revision:runtime.view().revision,data:{schedule:{office:{mon:[20]}}}})).status,400)
   } finally {
     server.closeAllConnections()
@@ -277,6 +281,81 @@ test('calibrates multiple heads in one room while a heating command is still wai
   } finally {
     releaseSchedule?.()
     await mutation?.catch(() => {})
+    await runtime.stop()
+    await rm(temp,{recursive:true,force:true})
+  }
+})
+
+test('room overrides apply comfort, timed off and indefinite off independently of the global mode', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-room-'))
+  const file = join(temp,'data.json')
+  let clock = at
+  let ha = mock()
+  let runtime = await createRuntime({ha,file,now:() => clock})
+  const other = {entity_id:'climate.bedroom',state:'heat',attributes:{temperature:19}}
+  const officeOff = {...thermostat,state:'off'}
+  const update = (operation,body) => runtime.mutate(operation,{revision:runtime.view().revision,...body})
+  const override = action => update('zone-override',{zone:'office',action})
+  const officeRequests = () => ha.requests.filter(({data}) => data.entity_id === climate)
+  const input = {
+    ...template,mode:'schedule',
+    zones:[template.zones[0],{...template.zones[0],key:'bedroom',name:'Bedroom',climate:other.entity_id}],
+    schedule:{office:{fri:Array(96).fill(22),sat:Array(96).fill(18)},bedroom:{fri:Array(96).fill(19),sat:Array(96).fill(19)}},
+  }
+  try {
+    ha.socketSnapshot([thermostat,other])
+    await update('import',{config:input})
+    await update('automation',{automation:{schedule:true,calibration:false}})
+    const comfort = await override('comfort')
+    assert.equal(comfort.mode,'schedule')
+    assert.equal(comfort.zoneOverrides.office.until,at + 4*3600000)
+    assert.equal(comfort.heating.zones.office.mode,'cozy')
+    assert.equal(comfort.heating.zones.office.targetTemperature,24)
+    assert.equal(comfort.heating.zones.bedroom.targetTemperature,19)
+    assert.equal(officeRequests().at(-1).data.temperature,24)
+
+    await update('mode',{mode:'off'})
+    assert.equal(runtime.view().heating.zones.office.mode,'off')
+    await assert.rejects(override('comfort'),/globalny/)
+    ha.socketSnapshot([thermostat,other])
+    await update('mode',{mode:'schedule'})
+    clock += 4*3600000
+    await update('mode',{mode:'schedule'})
+    assert.equal(runtime.view().zoneOverrides.office,undefined)
+    assert.equal(runtime.view().heating.zones.office.targetTemperature,22)
+
+    const timed = await override('off24')
+    assert.equal(timed.zoneOverrides.office.until,clock + 24*3600000)
+    assert.equal(timed.heating.zones.office.mode,'off')
+    assert.equal(timed.heating.zones.bedroom.mode,'schedule')
+    assert.equal(officeRequests().at(-1).path,'services/climate/turn_off')
+    ha.socketEvent(officeOff)
+    await update('mode',{mode:'schedule'})
+    await runtime.stop()
+
+    ha = mock()
+    runtime = await createRuntime({ha,file,now:() => clock})
+    assert.equal(runtime.view().zoneOverrides.office.until,clock + 24*3600000)
+    ha.socketSnapshot([officeOff,other])
+    await update('mode',{mode:'schedule'})
+    assert.equal(officeRequests().length,0)
+    clock += 24*3600000
+    await update('mode',{mode:'schedule'})
+    assert.equal(runtime.view().zoneOverrides.office,undefined)
+    assert.equal(officeRequests().at(-1).path,'services/climate/turn_on')
+    ha.socketEvent(thermostat)
+    await update('mode',{mode:'schedule'})
+    assert.equal(officeRequests().at(-1).data.temperature,18)
+
+    await override('off')
+    ha.socketEvent(officeOff)
+    await update('mode',{mode:'schedule'})
+    clock += 7*24*3600000
+    assert.equal((await update('mode',{mode:'schedule'})).zoneOverrides.office.until,null)
+    assert.equal((await override('clear')).zoneOverrides.office,undefined)
+    assert.equal(officeRequests().at(-1).path,'services/climate/turn_on')
+    await assert.rejects(update('zone-override',{zone:'outside',action:'off'}),/strefa/)
+  } finally {
     await runtime.stop()
     await rm(temp,{recursive:true,force:true})
   }

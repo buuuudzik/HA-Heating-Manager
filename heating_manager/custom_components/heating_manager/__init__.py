@@ -73,7 +73,7 @@ async def async_setup(hass, config):
     @websocket_api.require_admin
     @websocket_api.websocket_command({
         "type": "heating_manager/update",
-        vol.Required("operation"): vol.In(["mode", "data"]),
+        vol.Required("operation"): vol.In(["mode", "data", "zone-override"]),
         vol.Required("body"): dict,
     })
     @websocket_api.async_response

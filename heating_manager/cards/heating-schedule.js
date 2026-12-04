@@ -211,10 +211,11 @@ function comparisonLabel(period, week) {
   return `${prefix}${timeLabel(start)}–${timeLabel(end)}: ${period.base} → ${period.adjusted} °C (${deltaLabel(period.adjusted - period.base)})`;
 }
 
-function reportedTarget(helper, mode, zone) {
+function reportedTarget(helper, mode, zone, globalMode) {
   const heating = helper?.attributes?.heating;
   if (!["on", "off"].includes(helper?.state) ||
-      mode === "off" || !MODES().some(([key]) => key === mode) || heating?.mode !== mode) return null;
+      mode === "off" || !MODES().some(([key]) => key === mode) || heating?.mode !== globalMode ||
+      (heating?.zones?.[zone]?.mode ?? heating?.mode) !== mode) return null;
   const target = heating?.zones?.[zone]?.targetTemperature;
   return finite(target) ? target : null;
 }
@@ -1012,6 +1013,48 @@ class HeatingSchedule extends LitElement {
     }
   }
 
+  async setZoneOverride(zone, action) {
+    this.error = "";
+    this.message = "";
+    this.busy = true;
+    this.requestUpdate();
+    try {
+      await this.hass.application.update("zone-override", {
+        revision: this.hass.application.state.revision, zone, action,
+      });
+      this.message = t("Zapisano tryb lokalny.");
+    } catch (error) {
+      this.error = t("Nie udało się zmienić trybu lokalnego: {{0}}", error.message || error);
+    } finally {
+      this.busy = false;
+      this.requestUpdate();
+    }
+  }
+
+  renderZoneOverride(zone, override, globalMode, collapsed) {
+    const canWrite = !this.busy && typeof this.hass.application.update === "function";
+    const until = override?.until == null ? null : new Intl.DateTimeFormat(language, {
+      timeZone: this.hass.application.state.timeZone, dateStyle: "short", timeStyle: "short",
+    }).format(override.until);
+    const label = override?.mode === "cozy" ? t("Wymuszony komfort") : t("Ogrzewanie pomieszczenia wyłączone");
+    return html`
+      ${override ? html`<p class="zone-override-state">
+        <strong>${label}</strong> · ${until ? t("Do {{0}}", until) : t("Do ręcznego wznowienia")}
+        ${override.mode === "cozy" && globalMode === "off" ? html`<small>Globalne ogrzewanie jest wyłączone.</small>` : ""}
+      </p>` : ""}
+      ${collapsed ? "" : html`<div class="zone-override-actions" role="group" aria-label=${t("Tryb lokalny")}>
+        <button type="button" ?disabled=${!canWrite || globalMode === "off"}
+          @click=${() => this.setZoneOverride(zone, "comfort")}>Wymuś komfort · 4 h</button>
+        <button type="button" ?disabled=${!canWrite}
+          @click=${() => this.setZoneOverride(zone, "off24")}>Wyłącz · 24 h</button>
+        <button type="button" ?disabled=${!canWrite || (override?.mode === "off" && override.until === null)}
+          @click=${() => this.setZoneOverride(zone, "off")}>Wyłącz do odwołania</button>
+        ${override ? html`<button type="button" ?disabled=${!canWrite}
+          @click=${() => this.setZoneOverride(zone, "clear")}>Wróć do trybu globalnego</button>` : ""}
+      </div>`}
+    `;
+  }
+
   startEdit(zone) {
     if (!["on", "off"].includes(this.helper?.state) || !validSchedule(this.schedule)) {
       this.error = t("Edycja wymaga połączenia z aplikacją i kompletnego harmonogramu.");
@@ -1548,8 +1591,10 @@ class HeatingSchedule extends LitElement {
     const helperAvailable = ["on", "off"].includes(this.helper?.state);
     const valve = valveReading(helperAvailable ? data?.valve : null, this.hass.states);
     const unit = this.unitFor(climate);
-    const mode = this.hass.application.state.mode;
-    const target = reportedTarget(this.helper, mode, zone);
+    const globalMode = this.hass.application.state.mode;
+    const override = this.hass.application.state.zoneOverrides?.[zone];
+    const mode = globalMode === "off" ? globalMode : override?.mode ?? globalMode;
+    const target = reportedTarget(this.helper, mode, zone, globalMode);
     const publishedTarget = helperAvailable && mode !== "off" ? data?.targetTemperature : null;
     const setpoint = helperAvailable && available ? data?.currentSetpoint : null;
     const merged = target !== null && matchingSetpoint(target, setpoint, unit);
@@ -1561,7 +1606,7 @@ class HeatingSchedule extends LitElement {
       ? climate.attributes?.current_temperature : null;
     const previewThermostat = this.thermostatPreview?.zone === zone;
     const showTargetArrow = finite(roomTemperature) && finite(target) && (roomUnit === "°C" || roomUnit === "°F");
-    const publishedMode = this.helper?.attributes?.heating?.mode;
+    const publishedMode = data?.mode ?? this.helper?.attributes?.heating?.mode;
     const modeLabel = MODES().find(([key]) => key === mode)?.[1] || mode || t("nieznany");
     const currentTime = this.currentTime;
     const week = this.weekView;
@@ -1581,7 +1626,7 @@ class HeatingSchedule extends LitElement {
     const settingsValid = isObject(rawZoneSettings) &&
       SETTINGS_FIELDS().every(([key]) => finite(rawZoneSettings[key])) &&
       GROUPINGS().some(([key]) => key === rawZoneSettings.scheduleGrouping);
-    const projection = chartValues ? modeProjection(chartValues, mode, settings) : null;
+    const projection = chartValues ? modeProjection(chartValues, globalMode, settings) : null;
     const currentBase = helperAvailable && currentTime && validDay(schedule?.[currentTime.day])
       ? schedule[currentTime.day][Math.floor(currentTime.quarter)] : null;
     const currentProjection = finite(currentBase) ? modeProjection([currentBase], mode, settings)?.[0] : null;
@@ -1637,6 +1682,7 @@ class HeatingSchedule extends LitElement {
             </span>
           </div>
         </div>
+        ${this.renderZoneOverride(zone, override, globalMode, collapsed)}
         ${!editing ? this.renderGroupingDiagram(groupingLabel ? rawZoneSettings.scheduleGrouping : null) : ""}
         ${!collapsed ? html`<div class="zone-metrics">
           <button class="room-preview" type="button"
@@ -1705,11 +1751,12 @@ class HeatingSchedule extends LitElement {
             <small>Przewiń wykres w poziomie, aby zobaczyć cały dzień.</small>` : ""}
         </div>` : ""}
         ${editing ? this.renderGroupingDiagram(this.draft.grouping) : ""}
+        ${override && mode !== globalMode ? html`<small>Wykres pokazuje tryb globalny i bieżący cel pomieszczenia.</small>` : ""}
         ${!chartValues
           ? html`<small class="warning">Harmonogram ${week ? "tygodnia" : t("wybranego dnia")} jest niedostępny lub nieprawidłowy.</small>`
           : this.renderChart(chartValues, week ? null : this.selectedDay, editing && !editBlocked ? {
             name, editing: true, compact: true, mode: "schedule", history, thermostatHistory, setpointHistory, rampAnalysis, legendZone: `edit:${zone}`,
-          } : { week, target, name, compact: true, projection, mode, history, thermostatHistory, setpointHistory, outdoorHistory, zonePreview: true, legendZone: zone })}
+          } : { week, target, name, compact: true, projection, mode: globalMode, history, thermostatHistory, setpointHistory, outdoorHistory, zonePreview: true, legendZone: zone })}
         ${!this.config.time_zone ? html`<small>Historia temperatury wymaga ustawienia time_zone.</small>` :
           this.historyError ? html`<small class="warning" role="alert">${this.historyError}</small>` :
           this.historyLoading ? html`<small>Wczytywanie historii temperatury…</small>` :
@@ -2793,6 +2840,10 @@ class HeatingSchedule extends LitElement {
       .day-selector button .today-badge { display: block; padding: 1px 3px; margin-top: 2px; border-radius: 3px; font-size: .6em; line-height: 1.1; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, white); }
       .day-selector button.today.active { border-color: var(--primary-text-color, #333); }
       .day-selector button.active .today-badge { background: var(--card-background-color, white); color: var(--primary-text-color, #333); }
+      .zone-override-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+      .zone-override-actions button { min-height: 32px; font-size: .83em; }
+      .zone-override-state { margin: 0; font-size: .87em; }
+      .zone-override-state small { display: block; }
       .zone-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .room-preview { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: transparent; user-select: none; -webkit-user-select: none; }
       .thermostat-preview { color: var(--secondary-text-color, #666); font-size: .7em; line-height: 1.1; }

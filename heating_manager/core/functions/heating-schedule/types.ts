@@ -25,6 +25,7 @@ export type HeatingConfig = {
     outdoorTemperature?: string;
   };
   zones: HeatingZone[];
+  zoneModes?: Record<string, "off" | "cozy">;
   scheduleTemplates: ScheduleTemplate[];
   entitiesIndex: Record<string, boolean>;
 };
@@ -90,6 +91,7 @@ export type HeatingState = {
   };
   zones: Record<string, {
     name: string;
+    mode?: HeatingMode | null;
     climate: string;
     temperatureSensor: string | null;
     temperatureSensorState: string | null;

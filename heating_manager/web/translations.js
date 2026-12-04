@@ -791,5 +791,21 @@ export const en = {
   "Cel pochodzi z ostatnio opublikowanego stanu (tryb: {{0}}) i może nie odpowiadać bieżącemu trybowi.": "The last published target is from {{0}} mode. It may differ from the target for the current mode.",
   "wyliczony offset {{0}} nie miesci sie w zakresie lub kroku kalibracji": "Calculated offset {{0}} is outside the calibration range or step.",
   "brak potwierdzenia zmiany offsetu {{0}} po {{1}} probach": "The thermostat did not confirm offset {{0}} after {{1}} attempts.",
-  "Pomocnik {{0}} nie istnieje lub jest niedostępny": "The helper {{0}} is missing or unavailable."
+  "Pomocnik {{0}} nie istnieje lub jest niedostępny": "The helper {{0}} is missing or unavailable.",
+  "Tryb lokalny": "Room override",
+  "Wymuś komfort · 4 h": "Force comfort · 4 h",
+  "Wyłącz · 24 h": "Turn off · 24 h",
+  "Wyłącz do odwołania": "Turn off until resumed",
+  "Wróć do trybu globalnego": "Return to global mode",
+  "Wymuszony komfort": "Forced comfort",
+  "Ogrzewanie pomieszczenia wyłączone": "Room heating off",
+  "Do ręcznego wznowienia": "Until manually resumed",
+  "Do {{0}}": "Until {{0}}",
+  "Globalne ogrzewanie jest wyłączone.": "Global heating is off.",
+  "Wykres pokazuje tryb globalny i bieżący cel pomieszczenia.": "The chart shows the global mode and the room’s current target.",
+  "Zapisano tryb lokalny.": "Room override saved.",
+  "Nie udało się zmienić trybu lokalnego: {{0}}": "Could not change the room override: {{0}}",
+  "Nieprawidłowa strefa lub tryb lokalny.": "Invalid room or override.",
+  "Włącz globalny tryb ogrzewania przed wymuszeniem komfortu.": "Enable a global heating mode before forcing comfort."
+
 }

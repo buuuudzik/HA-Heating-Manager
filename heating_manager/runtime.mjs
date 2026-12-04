@@ -7,11 +7,12 @@ import {createCalibrationRuntime} from './calibration-runtime.mjs'
 import {defaults,fields,modes,parseBackup,validateData} from './configuration.mjs'
 
 const modeId = 'heating_manager.mode'
+const overrideHours = {comfort:4, off24:24}
 const stateId = 'heating_manager.schedule'
 const select = (source, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(source,key)).map(key => [key,source[key]]))
 
 export async function createRuntime({ha,file,now = Date.now}) {
-  let config = structuredClone(defaults), context = new Map(), legacyCalibration = [], storedHeating, modeHistory = []
+  let config = structuredClone(defaults), context = new Map(), legacyCalibration = [], storedHeating, modeHistory = [], zoneOverrides = {}
   try {
     const saved = JSON.parse(await readFile(file,'utf8'))
     config = parseBackup(saved.config)
@@ -19,6 +20,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     legacyCalibration = saved.calibration ?? []
     storedHeating = saved.heating
     modeHistory = saved.modeHistory ?? []
+    zoneOverrides = saved.zoneOverrides ?? {}
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
@@ -48,15 +50,23 @@ export async function createRuntime({ha,file,now = Date.now}) {
   async function save(next = config) {
     await mkdir(dirname(file),{recursive:true})
     const temporary = file + '.tmp'
-    await writeFile(temporary,JSON.stringify({config:next,context:[...context],heating:storedHeating,modeHistory}),{mode:0o600})
+    await writeFile(temporary,JSON.stringify({config:next,context:[...context],heating:storedHeating,modeHistory,zoneOverrides}),{mode:0o600})
     await rename(temporary,file)
     lastSavedAt = now()
+  }
+
+  function activeOverrides(at = now()) {
+    return Object.fromEntries(config.zones.flatMap(zone => {
+      const override = zoneOverrides[zone.key]
+      return override?.climate === zone.climate && (override.until === null || override.until > at)
+        ? [[zone.key,override]] : []
+    }))
   }
 
   function view() {
     const entities = Object.fromEntries([...relevant].filter(id => states[id]).map(id => [id,states[id]]))
     return {
-      connected,error,timeZone,unit,revision,mode:config.mode,modeHistory,automation:config.automation,
+      connected,error,timeZone,unit,revision,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
       ...select(config,fields),scheduleTemplates:config.scheduleTemplates,heating,
       diagnostics, calibration:calibration.view(),calibrationError:calibration.failure(),
       serviceErrors:{...Object.fromEntries(writeErrors),...calibration.errors()},entities,hasMigration:!!config.migration,zoneCount:config.zones.length,
@@ -70,6 +80,10 @@ export async function createRuntime({ha,file,now = Date.now}) {
   }
 
   async function evaluate() {
+    const at = now()
+    const active = activeOverrides(at)
+    const expired = Object.keys(active).length !== Object.keys(zoneOverrides).length
+    if (expired) zoneOverrides = active
     if (!modeHistory.length) recordMode(config.mode)
     const before = select(config,fields)
     useEntityStates({
@@ -81,8 +95,9 @@ export async function createRuntime({ha,file,now = Date.now}) {
     const result = new HeatingSchedule({
       entities:{mode:modeId,state:stateId,outdoorTemperature:config.outdoorTemperature},
       zones:config.zones,scheduleTemplates:config.scheduleTemplates,
+      zoneModes:Object.fromEntries(Object.entries(active).map(([key,override]) => [key,override.mode])),
       entitiesIndex:Object.fromEntries([...relevant].map(id => [id,true])),
-    }, now, scheduleContext, timeZone).evaluate(initial)
+    }, () => at, scheduleContext, timeZone).evaluate(initial)
     diagnostics = scheduleContext.get(CONTEXT_KEY)?.summary
     const attributes = result.stateUpdate?.payload.data.attributes
     heating = attributes?.heating ?? storedHeating
@@ -100,7 +115,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
       }
     }
     const commands = connected && config.automation.schedule ? [...result.commands] : []
-    if (commands.length || (connected && now()-lastSavedAt >= 60000)) await save()
+    if (expired || commands.length || (connected && now()-lastSavedAt >= 60000)) await save()
     await Promise.all(commands.map(async ({payload:{action,data}}) => {
       const [domain,service] = action.split('.')
       try {
@@ -169,7 +184,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     },
   })
   const timer = setInterval(() => {
-    if (connected) scheduleEvaluation()
+    if (connected || Object.values(zoneOverrides).some(override => override.until !== null && override.until <= now())) scheduleEvaluation()
   }, 5000)
   timer.unref()
 
@@ -213,6 +228,31 @@ export async function createRuntime({ha,file,now = Date.now}) {
       return serialize(async () => {
         checkRevision(body?.revision)
         let next = config
+        if (operation === 'zone-override') {
+          const zone = config.zones.find(zone => zone.key === body.zone)
+          if (!zone || !['comfort','off24','off','clear'].includes(body.action)) {
+            throw new Error('Nieprawidłowa strefa lub tryb lokalny.')
+          }
+          if (body.action === 'comfort' && config.mode === 'off') {
+            throw new Error('Włącz globalny tryb ogrzewania przed wymuszeniem komfortu.')
+          }
+          const priorOverrides = zoneOverrides
+          zoneOverrides = {...zoneOverrides}
+          if (body.action === 'clear') delete zoneOverrides[zone.key]
+          else zoneOverrides[zone.key] = {
+            climate:zone.climate,
+            mode:body.action === 'comfort' ? 'cozy' : 'off',
+            until:body.action === 'off' ? null : now() + overrideHours[body.action] * 3600000,
+          }
+          try {
+            await save()
+          } catch (failure) {
+            zoneOverrides = priorOverrides
+            throw failure
+          }
+          revision = randomUUID()
+          return evaluate()
+        }
         if (operation === 'mode') {
           if (!modes.includes(body.mode)) throw new Error('Nieznany tryb ogrzewania.')
           next = {...config,mode:body.mode}
