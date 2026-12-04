@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --primary-color: #066e72;
+  --primary-text-color: #18272c;
+  --secondary-text-color: #4a6166;
+  --card-background-color: #fff;
+  --divider-color: #d7e4e6;
+  --page-background: #f0f6f7;
+  background: var(--page-background);
+  color: var(--primary-text-color);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary-color: #66d0ca;
+    --primary-text-color: #e8f2f2;
+    --secondary-text-color: #adbec1;
+    --card-background-color: #1d272b;
+    --divider-color: #394a50;
+    --page-background: #121b1e;
+  }
+}
+body {margin:0}
+main {max-width:1180px;margin:auto;padding:clamp(12px,3vw,32px)}
+header h1 {margin:0;font-size:clamp(1.65rem,4vw,2.4rem);letter-spacing:-.03em}
+header p {color:var(--secondary-text-color);margin:8px 0 16px}
+nav,.actions {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button {
+  background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);
+  border-radius:8px;padding:8px 12px;min-height:40px;font:inherit;cursor:pointer;
+}
+button[aria-pressed=true] {border-color:var(--primary-color);color:var(--primary-color);font-weight:600}
+button:disabled {opacity:.55;cursor:default}
+button:focus-visible {outline:2px solid var(--primary-color);outline-offset:2px}
+.settings,ha-card {background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;display:block}
+.settings {padding:clamp(12px,3vw,24px)}
+.settings h2 {font-size:1.15rem;margin:20px 0 12px}
+.settings h2:first-child {margin-top:0}
+.settings label {display:block;padding:6px 0}
+.settings p {line-height:1.5}
+#message {padding:10px 12px;background:var(--card-background-color);border-radius:8px}
+[hidden] {display:none!important}

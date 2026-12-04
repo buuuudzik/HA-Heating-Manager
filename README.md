@@ -1,0 +1,45 @@
+# Heating Manager for Home Assistant
+
+[![Add Heating Manager repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Heating-Manager)
+
+Heating Manager combines room-by-room heating schedules, radiator valve calibration, and temperature history in a Home Assistant app. The panel and cards currently use Polish labels.
+
+- Set weekly temperatures in 15-minute slots, group and copy days, and apply templates. Switch between Off, Schedule, Vacation, and Comfort. Configure suggestions based on outdoor temperature.
+- Compare planned temperatures, thermostat setpoints, room measurements, outdoor temperature, and valve positions or heating demand. The schedule view includes zone comparisons, forecasts, and historical statistics by heating mode.
+- Browse daily or weekly room, setpoint, and thermostat temperature history. Home Assistant Recorder supplies measurement history. The app logs mode changes from its first run.
+- Calibrate supported thermostats against room sensors. View calibration corrections, retries, confirmation, and stale thermostat readings in the diagnostics card.
+
+## Install
+
+1. Use the button above, then install **Heating Manager** from the app store on a Supervisor-managed Home Assistant installation.
+2. Start the app and open its web UI. Under **Konfiguracja**, import a version 1 configuration using **Importuj plik JSON**. Start with [the example](examples/basic.json) or your own backup.
+3. For an existing Node-RED installation, import your room configuration first. Set `migration.modeEntity` and `migration.scheduleEntity` to the existing helpers, then select **Importuj z encji Node-RED** to copy the active mode, schedule, and zone and suggestion settings. Do this while the source attributes are still available.
+4. Review the schedule and entity readings. Stop the old Node-RED scheduling and calibration flows before enabling the equivalent controls in **Konfiguracja**.
+
+## Dashboard cards
+
+In **Konfiguracja**, select **Zainstaluj pliki kart i integracji**. Add this top-level entry to `configuration.yaml`, then restart Home Assistant.
+
+```yaml
+heating_manager:
+```
+
+Add `/local/heating_manager/heating-manager.js` as a JavaScript module in the dashboard resources, then add cards using their types.
+
+| Type | View |
+| --- | --- |
+| `custom:heating-manager-schedule` | Heating schedule editor, live setpoints, and analysis |
+| `custom:heating-manager-history` | Daily and weekly temperature charts |
+| `custom:heating-manager-diagnostics` | Schedule decisions, calibration, and sensor health |
+
+Cards use an administrator-authenticated Home Assistant WebSocket subscription. The panel and cards share the same application state. Configure Recorder to retain the measurement entities for the desired chart ranges. Schedule evaluation uses the Home Assistant time zone.
+
+## Backups and configuration
+
+Choose **Pobierz kopię konfiguracji** to export the room and calibration configuration, current mode, schedules, templates, and suggestion settings. Import the JSON on another installation and enable the desired automation controls after checking the entity IDs. Imports start with both controls disabled. Home Assistant Supervisor backups can also preserve the app's runtime data, including its mode history and calibration tracking.
+
+The app persists changes under `/data`. The app and dashboard cards read and edit schedules through Heating Manager. Home Assistant entities supply measurements and receive device commands.
+
+## Local development
+
+Run `npm ci`, `npm run build`, and `npm test` from `heating_manager/`. The server uses Node.js 24 in the app image.

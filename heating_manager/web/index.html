@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Heating Manager</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Heating Manager</h1>
+      <p id="connection" role="status">Łączenie z Home Assistant…</p>
+    </header>
+    <nav aria-label="Widoki Heating Manager">
+      <button data-view="schedule" aria-pressed="true">Harmonogram</button>
+      <button data-view="history" aria-pressed="false">Historia temperatur</button>
+      <button data-view="diagnostics" aria-pressed="false">Diagnostyka</button>
+      <button data-view="settings" aria-pressed="false">Konfiguracja</button>
+    </nav>
+    <p id="message" aria-live="polite" hidden></p>
+    <section id="schedule"></section>
+    <section id="history" hidden></section>
+    <section id="diagnostics" hidden></section>
+    <section id="settings" hidden>
+      <div class="settings">
+        <h2>Sterowanie</h2>
+        <label><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
+        <label><input id="calibrationEnabled" type="checkbox" disabled> Kalibruj głowice</label>
+        <h2>Konfiguracja i kopie</h2>
+        <div class="actions">
+          <button id="backup" type="button" disabled>Pobierz kopię konfiguracji</button>
+          <button id="import" type="button" disabled>Importuj plik JSON</button>
+          <input id="file" type="file" accept=".json,application/json" hidden>
+          <button id="migrate" type="button" hidden>Importuj z encji Node-RED</button>
+        </div>
+        <h2>Karty pulpitu</h2>
+        <button id="install" type="button">Zainstaluj pliki kart i integracji</button>
+        <p>Dodaj <code>heating_manager:</code> do głównego poziomu <code>configuration.yaml</code> i uruchom ponownie Home Assistant. Następnie dodaj zasób modułu <code>/local/heating_manager/heating-manager.js</code>.</p>
+        <ul>
+          <li><code>custom:heating-manager-schedule</code></li>
+          <li><code>custom:heating-manager-history</code></li>
+          <li><code>custom:heating-manager-diagnostics</code></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

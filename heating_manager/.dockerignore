@@ -1,0 +1,5 @@
+node_modules
+core.mjs
+web/heating-manager.js
+**/__pycache__
+test

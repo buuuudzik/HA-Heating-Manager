@@ -1,0 +1,13 @@
+{
+  "name": "heating-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild core/index.ts --bundle --platform=node --format=esm --outfile=core.mjs && esbuild cards/index.js --bundle --format=esm --outfile=web/heating-manager.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.7",
+    "lit": "3.3.1"
+  }
+}

@@ -1,0 +1,18 @@
+name: Heating Manager
+url: https://github.com/buuuudzik/HA-Heating-Manager
+version: "0.1.0"
+slug: heating_manager
+description: Harmonogram ogrzewania, kalibracja głowic i historia temperatur
+arch:
+  - amd64
+  - aarch64
+init: false
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_title: Heating Manager
+panel_icon: mdi:radiator
+panel_admin: true
+map:
+  - type: homeassistant_config
+    read_only: false

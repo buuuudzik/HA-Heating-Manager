@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "outdoorTemperature": "sensor.outdoor_temperature",
+  "zones": [
+    {
+      "key": "office",
+      "name": "Office",
+      "climate": "climate.office_radiator",
+      "temperatureSensor": "sensor.office_temperature",
+      "valveSensor": {"entity": "sensor.office_heating_demand", "kind": "heating_demand"},
+      "settings": {
+        "vacationTemperature": 12,
+        "cozyMinimumTemperature": 20,
+        "cozyBoost": 2
+      }
+    }
+  ],
+  "calibration": {
+    "zones": [
+      {
+        "name": "Office",
+        "entityId": "climate.office_radiator",
+        "remoteTempEntityId": "sensor.office_temperature",
+        "calibrationEntityId": "number.office_temperature_calibration"
+      }
+    ]
+  }
+}
