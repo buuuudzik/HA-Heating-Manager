@@ -42,7 +42,7 @@
         <button data-view="diagnostics"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
         <button data-view="widgets"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Widżety</button>
         <div class="nav-end">
-          <button data-view="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
+          <button data-view="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Ustawienia</button>
           <button data-view="guide" aria-label="Przewodnik" title="Przewodnik"><span aria-hidden="true">?</span></button>
         </div>
       </nav>
@@ -316,9 +316,9 @@
           <article class="panel guide-chapter" aria-labelledby="guide-start">
             <h2 id="guide-start" tabindex="-1">Pierwsze uruchomienie</h2>
             <ol>
-              <li>W <strong>Konfiguracja → Strefy i encje</strong> wybierz <strong>Nowa strefa</strong>. Podaj nazwę, wybierz termostat i opcjonalnie czujnik pomieszczenia. Zapisz strefę.</li>
+              <li>W <strong>Ustawienia → Strefy i encje</strong> wybierz <strong>Nowa strefa</strong>. Podaj nazwę, wybierz termostat i opcjonalnie czujnik pomieszczenia. Zapisz strefę.</li>
               <li>W <strong>Harmonogram</strong> otwórz edycję strefy, ustaw plan na wybrane dni i wybierz <strong>Zapisz</strong>. Podgląd działa również przy wstrzymanej automatyce.</li>
-              <li>Wybierz tryb <strong>Harmonogram</strong>. Gdy plan jest gotowy, w <strong>Konfiguracja → Sterowanie</strong> zaznacz <strong>Steruj ogrzewaniem</strong>. Od tej chwili aplikacja może wysyłać nastawy do głowic.</li>
+              <li>Wybierz tryb <strong>Harmonogram</strong>. Gdy plan jest gotowy, w <strong>Ustawienia → Sterowanie</strong> zaznacz <strong>Steruj ogrzewaniem</strong>. Od tej chwili aplikacja może wysyłać nastawy do głowic.</li>
               <li>W <strong>Diagnostyka</strong> sprawdź cel, decyzję aplikacji i ewentualny błąd polecenia. Na koniec pobierz kopię konfiguracji.</li>
             </ol>
             <p>Przy przejściu z Node-RED wyłącz odpowiadające mu automatyki przed uruchomieniem sterowania lub kalibracji w Heating Manager.</p>
@@ -405,7 +405,7 @@
             <h2 id="guide-backups" tabindex="-1">Kopia, przywracanie i migracja z Node-RED</h2>
             <p><strong>Pobierz kopię konfiguracji</strong> zapisuje plik JSON ze strefami, harmonogramami, trybem, szablonami, sugestiami i konfiguracją kalibracji. Historia pomiarów jest przechowywana w Recorder w Home Assistant.</p>
             <ol>
-              <li>Aby przywrócić kopię, w <strong>Konfiguracja → Konfiguracja i kopie</strong> wstrzymaj sterowanie i kalibrację. Jeśli pole importu jest nieaktywne, odczytaj powód nad polem i użyj przycisku wstrzymania.</li>
+              <li>Aby przywrócić kopię, w <strong>Ustawienia → Konfiguracja i kopie</strong> wstrzymaj sterowanie i kalibrację. Jeśli pole importu jest nieaktywne, odczytaj powód nad polem i użyj przycisku wstrzymania.</li>
               <li>Upuść plik JSON lub wybierz go przyciskiem. Import zastąpi bieżącą konfigurację aplikacji i pozostawi obie automatyki wstrzymane.</li>
               <li>Po przeniesieniu na inną instalację sprawdź identyfikatory encji, harmonogram i tryb. Włącz używane automatyki osobno.</li>
             </ol>
