@@ -8,16 +8,30 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <svg class="icon-library" aria-hidden="true">
+    <symbol id="icon-radiator" viewBox="0 0 24 24"><path d="M3 8h2m14 0h2M3 16h2m14 0h2M7 5v14m5-14v14m5-14v14"></path></symbol>
+    <symbol id="icon-schedule" viewBox="0 0 24 24"><path d="M4 5h16v16H4zm0 5h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"></path></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 3v17h18M6 15l4-5 4 3 6-7"></path></symbol>
+    <symbol id="icon-diagnostics" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"></path></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2 M11 4v4m-5 2v4m8 2v4"></path></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"></path></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"></path></symbol>
+    <symbol id="icon-migrate" viewBox="0 0 24 24"><path d="M5 8h14m-4-4 4 4-4 4M19 16H5m4-4-4 4 4 4"></path></symbol>
+    <symbol id="icon-cards" viewBox="0 0 24 24"><path d="M3 5h18v14H3zm0 4h18M8 9v10"></path></symbol>
+    <symbol id="icon-connected" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"></path></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"></path></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3h.01M10.3 4.9 3.2 18a1 1 0 0 0 .9 1.5h15.8a1 1 0 0 0 .9-1.5L13.7 4.9a2 2 0 0 0-3.4 0z"></path></symbol>
+  </svg>
   <main>
     <header>
-      <h1>Heating Manager</h1>
-      <p id="connection" role="status">Łączenie z Home Assistant…</p>
+      <h1><svg class="icon" aria-hidden="true"><use href="#icon-radiator"></use></svg> Heating Manager</h1>
+      <p class="connection" role="status"><svg class="icon" aria-hidden="true" id="connection-icon"><use href="#icon-clock"></use></svg> <span id="connection">Łączenie z aplikacją…</span></p>
     </header>
     <nav aria-label="Widoki Heating Manager">
-      <button data-view="schedule" aria-pressed="true">Harmonogram</button>
-      <button data-view="history" aria-pressed="false">Historia temperatur</button>
-      <button data-view="diagnostics" aria-pressed="false">Diagnostyka</button>
-      <button data-view="settings" aria-pressed="false">Konfiguracja</button>
+      <button data-view="schedule" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-schedule"></use></svg> Harmonogram</button>
+      <button data-view="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
+      <button data-view="diagnostics" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
+      <button data-view="settings" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
     </nav>
     <p id="message" aria-live="polite" hidden></p>
     <section id="schedule"></section>
@@ -30,13 +44,13 @@
         <label><input id="calibrationEnabled" type="checkbox" disabled> Kalibruj głowice</label>
         <h2>Konfiguracja i kopie</h2>
         <div class="actions">
-          <button id="backup" type="button" disabled>Pobierz kopię konfiguracji</button>
-          <button id="import" type="button" disabled>Importuj plik JSON</button>
+          <button id="backup" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Pobierz kopię konfiguracji</button>
+          <button id="import" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg> Importuj plik JSON</button>
           <input id="file" type="file" accept=".json,application/json" hidden>
-          <button id="migrate" type="button" hidden>Importuj z encji Node-RED</button>
+          <button id="migrate" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-migrate"></use></svg> Importuj z encji Node-RED</button>
         </div>
         <h2>Karty pulpitu</h2>
-        <button id="install" type="button">Zainstaluj pliki kart i integracji</button>
+        <button id="install" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Zainstaluj pliki kart i integracji</button>
         <p>Dodaj <code>heating_manager:</code> do głównego poziomu <code>configuration.yaml</code> i uruchom ponownie Home Assistant. Następnie dodaj zasób modułu <code>/local/heating_manager/heating-manager.js</code>.</p>
         <ul>
           <li><code>custom:heating-manager-schedule</code></li>

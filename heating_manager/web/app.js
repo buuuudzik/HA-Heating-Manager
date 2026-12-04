@@ -17,16 +17,19 @@ const tags = {
 }
 const get = id => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
-let state, page = 'schedule', busy = false
+let state, page = 'schedule', busy = false, connectionError, writes = 0, writeVersion = 0
 const views = new Map()
 
-async function request(path,body) {
-  const options = body === undefined ? {} : {
+async function request(path,body,signal) {
+  const options = body === undefined ? {signal} : {
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
   }
   const response = await fetch('./api/'+path,options)
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error(`Panel otrzymał nieprawidłową odpowiedź (HTTP ${response.status}).`)
+  }
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error ?? 'Błąd połączenia')
+  if (!response.ok) throw new Error(result.error ?? `Błąd połączenia (HTTP ${response.status}).`)
   return result
 }
 
@@ -36,15 +39,18 @@ function notify(message) {
 }
 
 function render() {
-  get('connection').textContent = !state ? 'Łączenie z aplikacją…'
+  get('connection').textContent = connectionError ?? (!state ? 'Łączenie z aplikacją…'
     : state.connected ? `Połączono z Home Assistant · Strefy: ${state.zoneCount}`
-    : (state.error || 'Oczekiwanie na połączenie z Home Assistant…')
+    : (state.error || 'Oczekiwanie na połączenie z Home Assistant…'))
+  get('connection-icon').dataset.status = connectionError ? 'error' : state?.connected ? 'online' : 'waiting'
+  get('connection-icon').querySelector('use').setAttribute('href',
+    connectionError ? '#icon-alert' : state?.connected ? '#icon-connected' : '#icon-clock')
   for (const button of nav) {
     const active = button.dataset.view === page
     button.setAttribute('aria-pressed',String(active))
     get(button.dataset.view).hidden = !active
   }
-  const disabled = !state || busy
+  const disabled = !state || busy || !!connectionError
   get('backup').disabled = disabled
   get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
   get('migrate').hidden = !state?.hasMigration
@@ -66,7 +72,20 @@ function render() {
 }
 
 async function update(operation,body) {
-  return request(operation,body)
+  writes++
+  writeVersion++
+  try {
+    const result = await request(operation,body)
+    if (result.revision && state?.revision === body.revision) {
+      state = result
+      connectionError = undefined
+      render()
+    }
+    return result
+  } finally {
+    writes--
+    writeVersion++
+  }
 }
 
 async function action(operation,data,message) {
@@ -75,8 +94,7 @@ async function action(operation,data,message) {
   const revision = state?.revision
   render()
   try {
-    const result = await request(operation,{revision,...data})
-    if (result.revision && state?.revision === revision) state = result
+    await update(operation,{revision,...data})
     notify(message)
   } catch (error) {
     notify(error.message)
@@ -123,34 +141,29 @@ get('backup').addEventListener('click',async () => {
   }
 })
 
-async function listen() {
-  while (true) {
-    try {
-      const response = await fetch('./api/live')
-      if (!response.ok || !response.body) throw new Error('Aplikacja jest niedostępna.')
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-      let pending = ''
-      try {
-        while (true) {
-          const {value,done} = await reader.read()
-          if (done) break
-          pending += value
-          const lines = pending.split('\n')
-          pending = lines.pop()
-          for (const line of lines) if (line.trim()) {
-            state = JSON.parse(line)
-            render()
-          }
-        }
-      } finally {
-        await reader.cancel().catch(() => {})
-      }
-    } catch (error) {
-      get('connection').textContent = error.message
+async function refreshState() {
+  const startedAt = writeVersion
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(),8000)
+  try {
+    const snapshot = await request('state',undefined,controller.signal)
+    if (!writes && startedAt === writeVersion) {
+      state = snapshot
+      connectionError = undefined
+      render()
     }
-    await new Promise(resolve => setTimeout(resolve,2000))
+  } catch (error) {
+    if (!writes && startedAt === writeVersion) {
+      connectionError = controller.signal.aborted
+        ? 'Heating Manager nie odpowiedział na czas. Ponawiam połączenie…'
+        : `Nie udało się połączyć z Heating Manager. ${error.message}`
+      render()
+    }
+  } finally {
+    clearTimeout(timeout)
+    setTimeout(refreshState,2500)
   }
 }
 
 render()
-void listen()
+void refreshState()

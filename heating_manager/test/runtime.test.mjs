@@ -132,3 +132,38 @@ test('turns the radiator off once and waits for it to turn back on before settin
     await rm(temp,{recursive:true,force:true})
   }
 })
+
+test('the ingress panel can load and restore a backup before Home Assistant connects', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-ingress-'))
+  const ha = mock()
+  const runtime = await createRuntime({ha,file:join(temp,'data.json'),now:() => at})
+  const server = createApp(runtime,ha,{ingress:'127.0.0.1',dev:true})
+  await new Promise((resolve,reject) => {
+    server.once('error',reject)
+    server.listen(0,'127.0.0.1',resolve)
+  })
+  const base = 'http://127.0.0.1:'+server.address().port+'/api/'
+  try {
+    const response = await fetch(base+'state')
+    assert.equal(response.status,200)
+    const snapshot = await response.json()
+    assert.equal(snapshot.connected,false)
+    const restore = await fetch(base+'import',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({revision:snapshot.revision,config:template}),
+    })
+    assert.equal(restore.status,200)
+    const imported = await restore.json()
+    assert.equal(imported.zoneCount,1)
+    assert.deepEqual(imported.automation,{schedule:false,calibration:false})
+    const backup = await (await fetch(base+'backup')).json()
+    assert.deepEqual(backup.zones,template.zones)
+    assert.equal(ha.requests.length,0)
+  } finally {
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+    await runtime.stop()
+    await rm(temp,{recursive:true,force:true})
+  }
+})

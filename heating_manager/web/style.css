@@ -40,3 +40,11 @@ button:focus-visible {outline:2px solid var(--primary-color);outline-offset:2px}
 .settings p {line-height:1.5}
 #message {padding:10px 12px;background:var(--card-background-color);border-radius:8px}
 [hidden] {display:none!important}
+.icon-library {position:absolute;width:0;height:0;pointer-events:none}
+.icon {width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+h1,.connection,nav button,.actions button,#install {display:flex;align-items:center;gap:.45em}
+h1 .icon {color:var(--primary-color);width:1em;height:1em}
+.connection {gap:.4em}
+.connection .icon[data-status=online] {color:var(--primary-color)}
+.connection .icon[data-status=error] {color:#b43e32}
+button:not(:disabled) .icon {color:var(--primary-color)}
