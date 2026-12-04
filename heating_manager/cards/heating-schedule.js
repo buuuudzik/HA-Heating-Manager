@@ -1,56 +1,60 @@
 import {
   LitElement,
-  html,
+  html as litHtml,
   css,
-  svg,
+  svg as litSvg,
 } from "lit";
+import {t, localized, language, localizedTemplate} from '../web/locale.js'
+
+const html = localizedTemplate(litHtml)
+const svg = localizedTemplate(litSvg)
 
 const CARD_VERSION = "1.11.30";
 
-const ROOM_LABELS = {
-  biuro: "Biuro",
-  salon: "Salon",
-  kuchnia: "Kuchnia",
-  sypialnia: "Sypialnia",
-  lazienka: "Łazienka",
-  hol: "Hol",
-};
+const ROOM_LABELS = localized(() => ({
+  biuro: t("Biuro"),
+  salon: t("Salon"),
+  kuchnia: t("Kuchnia"),
+  sypialnia: t("Sypialnia"),
+  lazienka: t("Łazienka"),
+  hol: t("Hol"),
+}));
 
-const DAYS = [
-  ["mon", "Poniedziałek"],
-  ["tue", "Wtorek"],
-  ["wed", "Środa"],
-  ["thu", "Czwartek"],
-  ["fri", "Piątek"],
-  ["sat", "Sobota"],
-  ["sun", "Niedziela"],
-];
-const DAY_SHORT_LABELS = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
-const MODES = [
-  ["off", "Wyłączone"],
-  ["schedule", "Harmonogram"],
-  ["vacation", "Wyjazd"],
-  ["cozy", "Komfort"],
-];
-const SUGGESTION_FIELDS = [
-  ["suggestOn", "Sugeruj włączenie ogrzewania", "Przy temperaturze zewnętrznej do (°C)"],
-  ["suggestOff", "Sugeruj wyłączenie ogrzewania", "Przy temperaturze zewnętrznej od (°C)"],
-];
-const GROUPINGS = [
-  ["individual", "Każdy dzień osobno"],
-  ["weekdays", "Dni robocze razem"],
-  ["weekend", "Weekend razem"],
-  ["weekdays_weekend", "Dni robocze i weekend osobno"],
-  ["week", "Cały tydzień razem"],
-];
-const SETTINGS_FIELDS = [
-  ["vacationTemperature", "Temperatura wyjazdowa (°C)", "Stała nastawa w trybie Wyjazd, niezależna od dnia i godziny."],
-  ["cozyMinimumTemperature", "Minimum komfortu (°C)", "Dolna granica nastawy w trybie Komfort po doliczeniu dodatku."],
-  ["cozyBoost", "Dodatek komfortu (°C)", "Różnica doliczana do każdej nastawy z harmonogramu w trybie Komfort."],
-];
+const DAYS = localized(() => ([
+  ["mon", t("Poniedziałek")],
+  ["tue", t("Wtorek")],
+  ["wed", t("Środa")],
+  ["thu", t("Czwartek")],
+  ["fri", t("Piątek")],
+  ["sat", t("Sobota")],
+  ["sun", t("Niedziela")],
+]));
+const DAY_SHORT_LABELS = localized(() => ([t("Pn"), t("Wt"), t("Śr"), t("Cz"), t("Pt"), t("So"), t("Nd")]));
+const MODES = localized(() => ([
+  ["off", t("Wyłączone")],
+  ["schedule", t("Harmonogram")],
+  ["vacation", t("Wyjazd")],
+  ["cozy", t("Komfort")],
+]));
+const SUGGESTION_FIELDS = localized(() => ([
+  ["suggestOn", t("Sugeruj włączenie ogrzewania"), t("Przy temperaturze zewnętrznej do (°C)")],
+  ["suggestOff", t("Sugeruj wyłączenie ogrzewania"), t("Przy temperaturze zewnętrznej od (°C)")],
+]));
+const GROUPINGS = localized(() => ([
+  ["individual", t("Każdy dzień osobno")],
+  ["weekdays", t("Dni robocze razem")],
+  ["weekend", t("Weekend razem")],
+  ["weekdays_weekend", t("Dni robocze i weekend osobno")],
+  ["week", t("Cały tydzień razem")],
+]));
+const SETTINGS_FIELDS = localized(() => ([
+  ["vacationTemperature", t("Temperatura wyjazdowa (°C)"), t("Stała nastawa w trybie Wyjazd, niezależna od dnia i godziny.")],
+  ["cozyMinimumTemperature", t("Minimum komfortu (°C)"), t("Dolna granica nastawy w trybie Komfort po doliczeniu dodatku.")],
+  ["cozyBoost", t("Dodatek komfortu (°C)"), t("Różnica doliczana do każdej nastawy z harmonogramu w trybie Komfort.")],
+]));
 
 function dayGroups(grouping) {
-  const keys = DAYS.map(([key]) => key);
+  const keys = DAYS().map(([key]) => key);
   if (grouping === "week") return [keys];
   const weekdays = ["weekdays", "weekdays_weekend"].includes(grouping);
   const weekend = ["weekend", "weekdays_weekend"].includes(grouping);
@@ -88,7 +92,7 @@ function validSchedule(schedule) {
     Object.values(schedule).every(
       (zone) =>
         isObject(zone) &&
-        DAYS.every(
+        DAYS().every(
           ([day]) =>
             Array.isArray(zone[day]) &&
             zone[day].length === 96 &&
@@ -141,11 +145,11 @@ function validSuggestion(setting) {
 function climateActivity(climate) {
   const action = climate && typeof climate.state === "string" && !["unknown", "unavailable"].includes(climate.state)
     ? climate.attributes?.hvac_action : null;
-  if (action === "heating") return { key: "heating", label: "Grzeje", description: "Głowica zgłasza grzanie." };
-  if (action === "idle") return { key: "idle", label: "Postój", description: "Głowica zgłasza postój." };
-  if (action === "off") return { key: "off", label: "Wyłączona", description: "Głowica zgłasza wyłączenie." };
-  return { key: "unknown", label: "Nieznany", description: typeof action === "string" && action
-    ? `Nieznany stan głowicy (${action}).` : "Stan głowicy jest nieznany lub niedostępny." };
+  if (action === "heating") return { key: "heating", label: t("Grzeje"), description: t("Głowica zgłasza grzanie.") };
+  if (action === "idle") return { key: "idle", label: t("Postój"), description: t("Głowica zgłasza postój.") };
+  if (action === "off") return { key: "off", label: t("Wyłączona"), description: t("Głowica zgłasza wyłączenie.") };
+  return { key: "unknown", label: t("Nieznany"), description: typeof action === "string" && action
+    ? t("Nieznany stan głowicy ({{0}}).", action) : t("Stan głowicy jest nieznany lub niedostępny.") };
 }
 
 function valveReading(valve, states) {
@@ -155,15 +159,15 @@ function valveReading(valve, states) {
   const percent = sensor?.attributes?.unit_of_measurement === "%" &&
     finite(value) && value >= 0 && value <= 100;
   if (kind === "position") {
-    if (!percent) return { label: "zawór: ?", description: "Pozycja zaworu jest nieznana lub nie ma prawidłowej skali procentowej." };
-    const position = value === 0 ? "zamknięte" : "otwarte";
-    return { label: `${position} ${value}%`, description: `Czujnik pozycji zaworu zgłasza: ${position}, ${value}%.` };
+    if (!percent) return { label: t("zawór: ?"), description: t("Pozycja zaworu jest nieznana lub nie ma prawidłowej skali procentowej.") };
+    const position = value === 0 ? t("zamknięte") : t("otwarte");
+    return { label: `${position} ${value}%`, description: t("Czujnik pozycji zaworu zgłasza: {{0}}, {{1}}%.", position, value) };
   }
   if (kind === "heating_demand") {
-    if (!percent) return { label: "zapotrz.: ?", description: "Zapotrzebowanie jest nieznane lub nie ma prawidłowej skali procentowej." };
-    return { label: `zapotrz. ${value}%`, description: `Zapotrzebowanie grzewcze: ${value}%; nie potwierdza pozycji zaworu.` };
+    if (!percent) return { label: t("zapotrz.: ?"), description: t("Zapotrzebowanie jest nieznane lub nie ma prawidłowej skali procentowej.") };
+    return { label: t("zapotrz. {{0}}%", value), description: t("Zapotrzebowanie grzewcze: {{0}}%; nie potwierdza pozycji zaworu.", value) };
   }
-  return { label: "zawór: ?", description: "Brak skonfigurowanego czujnika pozycji lub zapotrzebowania." };
+  return { label: t("zawór: ?"), description: t("Brak skonfigurowanego czujnika pozycji lub zapotrzebowania.") };
 }
 
 function validDay(values) {
@@ -201,7 +205,7 @@ function comparisonPeriods(values, adjusted) {
 }
 
 function comparisonLabel(period, week) {
-  const prefix = week ? `${DAYS[Math.floor(period.start / 96)][1]} ` : "";
+  const prefix = week ? `${DAYS()[Math.floor(period.start / 96)][1]} ` : "";
   const start = week ? period.start % 96 : period.start;
   const end = week ? period.end - Math.floor(period.start / 96) * 96 : period.end;
   return `${prefix}${timeLabel(start)}–${timeLabel(end)}: ${period.base} → ${period.adjusted} °C (${deltaLabel(period.adjusted - period.base)})`;
@@ -210,13 +214,13 @@ function comparisonLabel(period, week) {
 function reportedTarget(helper, mode, zone) {
   const heating = helper?.attributes?.heating;
   if (!["on", "off"].includes(helper?.state) ||
-      mode === "off" || !MODES.some(([key]) => key === mode) || heating?.mode !== mode) return null;
+      mode === "off" || !MODES().some(([key]) => key === mode) || heating?.mode !== mode) return null;
   const target = heating?.zones?.[zone]?.targetTemperature;
   return finite(target) ? target : null;
 }
 
 function temperature(value, unit, decimals) {
-  return finite(value) ? `${decimals === undefined ? value : value.toFixed(decimals)} ${unit || ""}`.trim() : "Nieznana";
+  return finite(value) ? `${decimals === undefined ? value : value.toFixed(decimals)} ${unit || ""}`.trim() : t("Nieznana");
 }
 
 function matchingSetpoint(target, setpoint, unit) {
@@ -244,7 +248,7 @@ function historyDays(timeZone, now = new Date()) {
   const today = Date.UTC(get("year"), get("month") - 1, get("day"));
   return Object.fromEntries(Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(today - offset * 86400000);
-    return [DAYS[(date.getUTCDay() + 6) % 7][0], date.toISOString().slice(0, 10)];
+    return [DAYS()[(date.getUTCDay() + 6) % 7][0], date.toISOString().slice(0, 10)];
   }));
 }
 
@@ -295,7 +299,7 @@ function modeHistoryPeriods(states, start, end) {
   const result = [];
   let mode = null;
   let from = start;
-  const read = (state) => MODES.some(([key]) => key === state?.state) ? state.state : null;
+  const read = (state) => MODES().some(([key]) => key === state?.state) ? state.state : null;
   for (const entry of entries) {
     if (entry.time <= start) { mode = read(entry.state); continue; }
     if (entry.time >= end) break;
@@ -333,7 +337,7 @@ function centralHistoryData(groups, zones, outdoorEntity, modeEntity, start, end
 }
 
 function centralModeStatistics(data) {
-  return [...MODES, [null, "Nieznany"]].map(([mode, label]) => {
+  return [...MODES(), [null, t("Nieznany")]].map(([mode, label]) => {
     let duration = 0;
     let temperatureDuration = 0;
     let demandDuration = 0;
@@ -438,17 +442,17 @@ function simulateTemperature(values, initialTemperature, rates) {
 
 function analyzeTemperatureSchedule(values, initialTemperature, rates) {
   if (!Array.isArray(values) || values.length < 96 || !values.every(finite)) {
-    return { error: "Szkic zawiera nieprawidłowe temperatury; popraw go przed analizą." };
+    return { error: t("Szkic zawiera nieprawidłowe temperatury; popraw go przed analizą.") };
   }
   if (!finite(initialTemperature)) {
-    return { error: "Brak temperatury początkowej czujnika dla wybranego zakresu." };
+    return { error: t("Brak temperatury początkowej czujnika dla wybranego zakresu.") };
   }
   if (!finite(rates?.heating) || rates.heating <= 0 || !finite(rates?.cooling) || rates.cooling <= 0) {
     const missing = [
       !finite(rates?.heating) ? "wzrostu" : "",
       !finite(rates?.cooling) ? "spadku" : "",
-    ].filter(Boolean).join(" i ");
-    return { error: `Za mało ciągłej historii czujnika do oszacowania tempa ${missing} temperatury (potrzeba co najmniej 3 jednogodzinnych odcinków).` };
+    ].filter(Boolean).join(t(" i "));
+    return { error: t("Za mało ciągłej historii czujnika do oszacowania tempa {{0}} temperatury (potrzeba co najmniej 3 jednogodzinnych odcinków).", missing) };
   }
 
   const recommendedValues = Array(values.length);
@@ -519,7 +523,7 @@ function analyzeTemperatureSchedule(values, initialTemperature, rates) {
 function durationLabel(minutes) {
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  return `${hours ? `${hours} godz. ` : ""}${remainder ? `${remainder} min` : hours ? "" : "0 min"}`.trim();
+  return `${hours ? t("{{0}} godz. ", hours) : ""}${remainder ? `${remainder} min` : hours ? "" : "0 min"}`.trim();
 }
 
 function colorFor(value) {
@@ -555,16 +559,16 @@ function redundantPoint(points, index) {
 }
 
 function expandTemplatePeriods(periods) {
-  if (!Array.isArray(periods) || !periods.length) throw new Error("Brak punktów profilu.");
+  if (!Array.isArray(periods) || !periods.length) throw new Error(t("Brak punktów profilu."));
   let previous = -1;
   const points = periods.map((point) => {
     if (!isObject(point) || typeof point.from !== "string" ||
         !/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(point.from) ||
-        !finite(point.temperature)) throw new Error("Nieprawidłowa godzina lub temperatura w profilu.");
+        !finite(point.temperature)) throw new Error(t("Nieprawidłowa godzina lub temperatura w profilu."));
     const [hour, minute] = point.from.split(":").map(Number);
     const start = hour * 4 + minute / 15;
     if (start <= previous || (previous === -1 && start !== 0)) {
-      throw new Error("Punkty profilu muszą zaczynać się o 00:00 i rosnąć.");
+      throw new Error(t("Punkty profilu muszą zaczynać się o 00:00 i rosnąć."));
     }
     previous = start;
     return { start, value: String(point.temperature) };
@@ -631,7 +635,7 @@ class HeatingSchedule extends LitElement {
       try {
         new Intl.DateTimeFormat("en-US", { timeZone: config.time_zone });
       } catch (error) {
-        throw new Error(`Nieprawidłowa strefa czasowa harmonogramu: ${config.time_zone}`);
+        throw new Error(t("Nieprawidłowa strefa czasowa harmonogramu: {{0}}", config.time_zone));
       }
     }
     this.config = {
@@ -719,7 +723,7 @@ class HeatingSchedule extends LitElement {
         `?filter_entity_id=${encodeURIComponent(ids.join(","))}&end_time=${encodeURIComponent(new Date(end).toISOString())}&significant_changes_only=0`;
       const response = ids.length ? await this.hass.callApi("GET", path) : [];
       if (!Array.isArray(response) || response.some((group) => !Array.isArray(group))) {
-        throw new Error("Nieprawidłowa odpowiedź historii HA.");
+        throw new Error(t("Nieprawidłowa odpowiedź historii HA."));
       }
       const modeHistory = this.hass.application.state.modeHistory.map(({ time, mode }) => ({
         entity_id: modeEntity, state: mode, last_updated: new Date(time).toISOString(),
@@ -731,7 +735,7 @@ class HeatingSchedule extends LitElement {
     } catch (error) {
       if (request !== this.centralHistoryRequest) return;
       this.centralHistory = null;
-      this.centralHistoryError = `Nie udało się pobrać analizy centralnej: ${error.message || error}`;
+      this.centralHistoryError = t("Nie udało się pobrać analizy centralnej: {{0}}", error.message || error);
     } finally {
       if (request === this.centralHistoryRequest) {
         this.centralHistoryLoading = false;
@@ -772,7 +776,7 @@ class HeatingSchedule extends LitElement {
         `?filter_entity_id=${encodeURIComponent(ids.join(","))}&end_time=${encodeURIComponent(new Date(end).toISOString())}&significant_changes_only=0`;
       const response = await this.hass.callApi("GET", path);
       if (!Array.isArray(response) || response.some((group) => !Array.isArray(group))) {
-        throw new Error("Nieprawidłowa odpowiedź historii HA.");
+        throw new Error(t("Nieprawidłowa odpowiedź historii HA."));
       }
       const history = {};
       const setpointHistory = {};
@@ -795,7 +799,7 @@ class HeatingSchedule extends LitElement {
       if (this.historyRequest !== request) return;
       this.history = {};
       this.setpointHistory = {};
-      this.historyError = `Nie udało się pobrać historii temperatury: ${error.message || error}`;
+      this.historyError = t("Nie udało się pobrać historii temperatury: {{0}}", error.message || error);
     } finally {
       if (this.historyRequest === request) {
         this.historyLoading = false;
@@ -842,7 +846,7 @@ class HeatingSchedule extends LitElement {
     if (this.busy) return;
     const settings = this.helper?.attributes?.suggestionSettings;
     this.thresholdBaseline = settings === undefined ? undefined : JSON.parse(JSON.stringify(settings));
-    this.thresholdDraft = Object.fromEntries(SUGGESTION_FIELDS.map(([key]) => {
+    this.thresholdDraft = Object.fromEntries(SUGGESTION_FIELDS().map(([key]) => {
       const setting = isObject(settings?.[key]) ? settings[key] : {};
       return [key, {
         enabled: typeof setting.enabled === "boolean" ? setting.enabled : null,
@@ -869,7 +873,7 @@ class HeatingSchedule extends LitElement {
 
   get centralSettingsHasChanges() {
     if (!this.centralSettings || !this.thresholdDraft || !this.thresholdInitialDraft) return false;
-    const comparable = (draft) => Object.fromEntries(SUGGESTION_FIELDS.map(([key]) => {
+    const comparable = (draft) => Object.fromEntries(SUGGESTION_FIELDS().map(([key]) => {
       const threshold = draft[key].threshold.trim();
       return [key, {
         enabled: draft[key].enabled,
@@ -882,11 +886,11 @@ class HeatingSchedule extends LitElement {
   async saveCentralSettings() {
     if (this.busy || !this.thresholdDraft) return;
     const edited = isObject(this.thresholdBaseline) ? { ...this.thresholdBaseline } : {};
-    for (const [key] of SUGGESTION_FIELDS) {
+    for (const [key] of SUGGESTION_FIELDS()) {
       const draft = this.thresholdDraft[key];
       const value = draft.threshold.trim() ? Number(draft.threshold) : NaN;
       if (typeof draft.enabled !== "boolean" || !finite(value)) {
-        this.thresholdError = "Wybierz stan obu sugestii i podaj skończone progi temperatury.";
+        this.thresholdError = t("Wybierz stan obu sugestii i podaj skończone progi temperatury.");
         this.requestUpdate();
         return;
       }
@@ -900,22 +904,22 @@ class HeatingSchedule extends LitElement {
     try {
       const latest = this.helper;
       if (!["on", "off"].includes(latest?.state) || !validSchedule(latest.attributes?.schedule)) {
-        throw new Error("Stan aplikacji lub kompletny harmonogram jest niedostępny; zapis przerwany.");
+        throw new Error(t("Stan aplikacji lub kompletny harmonogram jest niedostępny; zapis przerwany."));
       }
       if (!sameValue(this.thresholdBaseline, latest.attributes.suggestionSettings)) {
-        throw new Error("Ustawienia sugestii zmieniły się podczas edycji. Anuluj edycję i rozpocznij ją ponownie.");
+        throw new Error(t("Ustawienia sugestii zmieniły się podczas edycji. Anuluj edycję i rozpocznij ją ponownie."));
       }
       const updated = await this.hass.application.update("data", {
         revision: latest.revision, data: { suggestionSettings: edited },
       });
       const observed = this.hass.application.makeHelper(updated);
       if (!["on", "off"].includes(observed?.state) || !sameValue(edited, observed?.attributes?.suggestionSettings)) {
-        throw new Error("Nie potwierdzono zapisanych ustawień; możliwy konflikt. Sprawdź aktualny stan aplikacji.");
+        throw new Error(t("Nie potwierdzono zapisanych ustawień; możliwy konflikt. Sprawdź aktualny stan aplikacji."));
       }
       this.centralSettings = false;
-      this.message = "Ustawienia sugestii zapisano w Heating Manager.";
+      this.message = t("Ustawienia sugestii zapisano w Heating Manager.");
     } catch (error) {
-      this.thresholdError = `Błąd zapisu lub potwierdzenia: ${error.message || error} Zapis mógł zostać wykonany; sprawdź stan aplikacji.`;
+      this.thresholdError = t("Błąd zapisu lub potwierdzenia: {{0}} Zapis mógł zostać wykonany; sprawdź stan aplikacji.", error.message || error);
     } finally {
       this.busy = false;
       this.requestUpdate();
@@ -940,7 +944,7 @@ class HeatingSchedule extends LitElement {
   }
 
   get zoneSearchTerms() {
-    return this.zoneSearch.split(",").map((term) => term.trim().toLocaleLowerCase("pl-PL")).filter(Boolean);
+    return this.zoneSearch.split(",").map((term) => term.trim().toLocaleLowerCase(language)).filter(Boolean);
   }
 
   get visibleZones() {
@@ -948,7 +952,7 @@ class HeatingSchedule extends LitElement {
     return Object.keys(this.zones).filter((zone) => {
       if (this.draft?.zone === zone) return true;
       if (this.hiddenZones.has(zone)) return false;
-      const name = (this.zones[zone]?.name || ROOM_LABELS[zone] || zone).toLocaleLowerCase("pl-PL");
+      const name = (this.zones[zone]?.name || ROOM_LABELS()[zone] || zone).toLocaleLowerCase(language);
       return !terms.length || terms.some((term) => name.includes(term));
     });
   }
@@ -999,9 +1003,9 @@ class HeatingSchedule extends LitElement {
     this.requestUpdate();
     try {
       await this.hass.application.update("mode", { revision:this.hass.application.state.revision, mode });
-      this.message = "Zapisano tryb ogrzewania.";
+      this.message = t("Zapisano tryb ogrzewania.");
     } catch (error) {
-      this.error = `Nie udało się zmienić trybu: ${error.message || error}`;
+      this.error = t("Nie udało się zmienić trybu: {{0}}", error.message || error);
     } finally {
       this.busy = false;
       this.requestUpdate();
@@ -1010,7 +1014,7 @@ class HeatingSchedule extends LitElement {
 
   startEdit(zone) {
     if (!["on", "off"].includes(this.helper?.state) || !validSchedule(this.schedule)) {
-      this.error = "Edycja wymaga połączenia z aplikacją i kompletnego harmonogramu.";
+      this.error = t("Edycja wymaga połączenia z aplikacją i kompletnego harmonogramu.");
       this.requestUpdate();
       return;
     }
@@ -1022,7 +1026,7 @@ class HeatingSchedule extends LitElement {
     this.day = this.selectedDay;
     const baseline = JSON.parse(JSON.stringify(this.schedule));
     const days = Object.fromEntries(Object.entries(baseline).map(([key, schedule]) => [
-      key, Object.fromEntries(DAYS.map(([day]) => [day, pointsFromValues(schedule[day])])),
+      key, Object.fromEntries(DAYS().map(([day]) => [day, pointsFromValues(schedule[day])])),
     ]));
     const rawSettings = this.helper.attributes.zoneSettings;
     const zoneSettings = isObject(rawSettings) && isObject(rawSettings[zone]) ? rawSettings[zone] : {};
@@ -1032,7 +1036,7 @@ class HeatingSchedule extends LitElement {
       zone,
       day: this.selectedDay,
       baselineSettings: rawSettings === undefined ? undefined : JSON.parse(JSON.stringify(rawSettings)),
-      settings: Object.fromEntries(SETTINGS_FIELDS.map(([key]) => [key, finite(zoneSettings[key]) ? String(zoneSettings[key]) : ""])),
+      settings: Object.fromEntries(SETTINGS_FIELDS().map(([key]) => [key, finite(zoneSettings[key]) ? String(zoneSettings[key]) : ""])),
       grouping: Object.hasOwn(zoneSettings, "scheduleGrouping") ? String(zoneSettings.scheduleGrouping) : "",
       groupingPresent: Object.hasOwn(zoneSettings, "scheduleGrouping"),
       settingsChanged: false,
@@ -1042,7 +1046,7 @@ class HeatingSchedule extends LitElement {
     this.templateId = "";
     this.templateRoom = "";
     this.copyZone = zone;
-    this.copyDay = DAYS[(DAYS.findIndex(([day]) => day === this.draft.day) + DAYS.length - 1) % DAYS.length][0];
+    this.copyDay = DAYS()[(DAYS().findIndex(([day]) => day === this.draft.day) + DAYS().length - 1) % DAYS().length][0];
     this.error = "";
     this.message = "";
     this.requestUpdate();
@@ -1053,7 +1057,7 @@ class HeatingSchedule extends LitElement {
   }
 
   get groupingKnown() {
-    return GROUPINGS.some(([key]) => key === this.draft?.grouping);
+    return GROUPINGS().some(([key]) => key === this.draft?.grouping);
   }
 
   get groupingConflicts() {
@@ -1081,7 +1085,7 @@ class HeatingSchedule extends LitElement {
     if (!this.draft || this.busy) return;
     this.cancelGesture();
     const days = this.draft.days[this.draft.zone];
-    for (const [day] of DAYS) days[day] = days[day].map((point) => ({ ...point }));
+    for (const [day] of DAYS()) days[day] = days[day].map((point) => ({ ...point }));
     this.draft.grouping = grouping;
     this.draft.groupingPresent = true;
     this.draft.settingsChanged = true;
@@ -1096,7 +1100,7 @@ class HeatingSchedule extends LitElement {
     const conflicts = this.groupingConflicts;
     if (!conflicts.length || conflicts.some((group) => !group.includes(this.draft.conflictSources[group[0]]) ||
         !valuesFromPoints(this.draft.days[this.draft.zone][this.draft.conflictSources[group[0]]]))) {
-      this.error = "Wybierz poprawny dzień źródłowy dla każdej różnej grupy.";
+      this.error = t("Wybierz poprawny dzień źródłowy dla każdej różnej grupy.");
     } else {
       const days = this.draft.days[this.draft.zone];
       for (const group of conflicts) {
@@ -1106,7 +1110,7 @@ class HeatingSchedule extends LitElement {
       this.draft.conflictSources = {};
       this.linkDayGroups();
       this.error = "";
-      this.message = "Grupy uzgodniono w szkicu. Zapisz, aby zachować zmiany.";
+      this.message = t("Grupy uzgodniono w szkicu. Zapisz, aby zachować zmiany.");
     }
     this.requestUpdate();
   }
@@ -1114,7 +1118,7 @@ class HeatingSchedule extends LitElement {
   removePoint(index) {
     if (!this.draft || this.busy) return;
     if (!Number.isInteger(index) || index <= 0 || index >= this.draftPoints.length) {
-      this.error = "Nie można usunąć początku dnia ani nieistniejącego punktu.";
+      this.error = t("Nie można usunąć początku dnia ani nieistniejącego punktu.");
     } else {
       this.cancelGesture();
       this.draftPoints.splice(index, 1);
@@ -1130,7 +1134,7 @@ class HeatingSchedule extends LitElement {
     if (this.draft && this.draft.day !== day) {
       this.draft.day = day;
       this.copyZone = this.draft.zone;
-      this.copyDay = DAYS[(DAYS.findIndex(([key]) => key === day) + DAYS.length - 1) % DAYS.length][0];
+      this.copyDay = DAYS()[(DAYS().findIndex(([key]) => key === day) + DAYS().length - 1) % DAYS().length][0];
     }
     this.requestUpdate();
   }
@@ -1139,7 +1143,7 @@ class HeatingSchedule extends LitElement {
     if (!this.draft || this.busy) return;
     const source = this.draft.days[this.copyZone]?.[this.copyDay];
     if (!Array.isArray(source) || !valuesFromPoints(source)) {
-      this.error = "Nie można skopiować dnia: wybrany harmonogram jest niedostępny lub nieprawidłowy.";
+      this.error = t("Nie można skopiować dnia: wybrany harmonogram jest niedostępny lub nieprawidłowy.");
       this.message = "";
     } else {
       this.cancelGesture();
@@ -1149,7 +1153,7 @@ class HeatingSchedule extends LitElement {
         : [this.draft.day];
       group.forEach((day) => { this.draft.days[this.draft.zone][day] = points; });
       this.error = "";
-      this.message = "Skopiowano dzień do szkicu. Sprawdź wartości i zapisz zmiany.";
+      this.message = t("Skopiowano dzień do szkicu. Sprawdź wartości i zapisz zmiany.");
     }
     this.requestUpdate();
   }
@@ -1166,7 +1170,7 @@ class HeatingSchedule extends LitElement {
 
   chartCoordinates(svgElement, event) {
     const matrix = svgElement.getScreenCTM();
-    if (!matrix) throw new Error("Nie można odczytać położenia wykresu.");
+    if (!matrix) throw new Error(t("Nie można odczytać położenia wykresu."));
     const point = svgElement.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
@@ -1215,7 +1219,7 @@ class HeatingSchedule extends LitElement {
         const start = Math.round((gesture.origin.x - 48) * 96 / (gesture.chartWidth - 72));
         const points = this.draftPoints;
         if (start < 1 || start > 95 || points.some((point) => point.start === start)) {
-          this.error = "Wybierz wolny kwadrans pomiędzy 00:15 i 23:45.";
+          this.error = t("Wybierz wolny kwadrans pomiędzy 00:15 i 23:45.");
         } else {
           const previous = [...points].reverse().find((point) => point.start < start);
           const point = { start, value: previous.value };
@@ -1275,23 +1279,23 @@ class HeatingSchedule extends LitElement {
     const templates = this.helper?.attributes?.scheduleTemplates;
     const template = Array.isArray(templates) ? templates.find((item) => item?.id === this.templateId) : null;
     try {
-      if (!template || !isObject(template.rooms)) throw new Error("Wybrany szablon jest niedostępny lub nieprawidłowy.");
+      if (!template || !isObject(template.rooms)) throw new Error(t("Wybrany szablon jest niedostępny lub nieprawidłowy."));
       const zone = this.draft.zone;
       if (!Object.hasOwn(this.draft.days, zone) || !Object.hasOwn(template.rooms, this.templateRoom) ||
           !isObject(template.rooms[this.templateRoom])) {
-        throw new Error("Wybrany profil pomieszczenia jest niedostępny.");
+        throw new Error(t("Wybrany profil pomieszczenia jest niedostępny."));
       }
       const room = template.rooms[this.templateRoom];
       const weekday = expandTemplatePeriods(room.weekdays);
       const weekend = expandTemplatePeriods(room.weekend);
-      for (const [index, [day]] of DAYS.entries()) {
+      for (const [index, [day]] of DAYS().entries()) {
         this.draft.days[zone][day] = pointsFromValues(index < 5 ? weekday : weekend);
       }
       this.linkDayGroups();
       this.error = "";
-      this.message = `Profil wczytano do szkicu strefy ${this.zones[zone]?.name || zone}. Dostosuj dni i zapisz zmiany w Heating Manager.`;
+      this.message = t("Profil wczytano do szkicu strefy {{0}}. Dostosuj dni i zapisz zmiany w Heating Manager.", this.zones[zone]?.name || zone);
     } catch (error) {
-      this.error = `Nie można wczytać szablonu: ${error.message || error}`;
+      this.error = t("Nie można wczytać szablonu: {{0}}", error.message || error);
     }
     this.requestUpdate();
   }
@@ -1300,7 +1304,7 @@ class HeatingSchedule extends LitElement {
     const start = Number(this.newPoint);
     const points = this.draftPoints;
     if (!Number.isInteger(start) || start < 1 || start > 95 || points.some((point) => point.start === start)) {
-      this.error = "Wybierz kwadrans, w którym nie ma jeszcze punktu.";
+      this.error = t("Wybierz kwadrans, w którym nie ma jeszcze punktu.");
     } else {
       const previous = [...points].reverse().find((point) => point.start < start);
       points.push({ start, value: previous.value });
@@ -1316,7 +1320,7 @@ class HeatingSchedule extends LitElement {
     const min = points[index - 1].start + 1;
     const max = (points[index + 1]?.start ?? 96) - 1;
     if (!Number.isInteger(start) || start < min || start > max) {
-      this.error = "Granica musi pozostać między sąsiednimi punktami.";
+      this.error = t("Granica musi pozostać między sąsiednimi punktami.");
     } else {
       points[index].start = start;
       this.error = "";
@@ -1325,23 +1329,23 @@ class HeatingSchedule extends LitElement {
   }
 
   validateTemperature(value, climate) {
-    if (!Number.isFinite(value)) return "Podaj skończoną temperaturę w °C.";
+    if (!Number.isFinite(value)) return t("Podaj skończoną temperaturę w °C.");
     const unit = this.unitFor(climate);
     if (unit !== "°C" && unit !== "°F") {
-      return "Nie można sprawdzić temperatury: jednostka termostatu jest nieznana.";
+      return t("Nie można sprawdzić temperatury: jednostka termostatu jest nieznana.");
     }
     const deviceValue = unit === "°F" ? value * 9 / 5 + 32 : value;
     const attrs = climate?.attributes || {};
     if (finite(attrs.min_temp) && deviceValue < attrs.min_temp - 1e-8) {
-      return `Temperatura jest niższa od minimum termostatu (${attrs.min_temp} ${unit}).`;
+      return t("Temperatura jest niższa od minimum termostatu ({{0}} {{1}}).", attrs.min_temp, unit);
     }
     if (finite(attrs.max_temp) && deviceValue > attrs.max_temp + 1e-8) {
-      return `Temperatura jest wyższa od maksimum termostatu (${attrs.max_temp} ${unit}).`;
+      return t("Temperatura jest wyższa od maksimum termostatu ({{0}} {{1}}).", attrs.max_temp, unit);
     }
     if (finite(attrs.target_temp_step) && attrs.target_temp_step > 0 && finite(attrs.min_temp)) {
       const steps = (deviceValue - attrs.min_temp) / attrs.target_temp_step;
       if (Math.abs(steps - Math.round(steps)) > 1e-7) {
-        return `Temperatura nie odpowiada krokowi termostatu (${attrs.target_temp_step} ${unit}, od ${attrs.min_temp} ${unit}).`;
+        return t("Temperatura nie odpowiada krokowi termostatu ({{0}} {{1}}, od {{2}} {{3}}).", attrs.target_temp_step, unit, attrs.min_temp, unit);
       }
     }
     return "";
@@ -1355,7 +1359,7 @@ class HeatingSchedule extends LitElement {
       if (!this.groupingKnown || (this.draft.baselineSettings !== undefined &&
           !isObject(this.draft.baselineSettings) && !this.draft.repairSettings)) return false;
       const values = {};
-      for (const [key] of SETTINGS_FIELDS) {
+      for (const [key] of SETTINGS_FIELDS()) {
         const text = this.draft.settings[key].trim();
         const value = text === "" ? NaN : Number(text);
         if (!finite(value)) return false;
@@ -1366,7 +1370,7 @@ class HeatingSchedule extends LitElement {
       changed = !sameValue({ ...zone, ...values, scheduleGrouping: this.draft.grouping }, old[this.draft.zone]);
     }
     for (const [zone, days] of Object.entries(this.draft.days)) {
-      for (const [day] of DAYS) {
+      for (const [day] of DAYS()) {
         const values = valuesFromPoints(days[day]);
         if (!values) return false;
         if (values.some((value, index) => value !== this.draft.baseline[zone][day][index])) changed = true;
@@ -1385,40 +1389,40 @@ class HeatingSchedule extends LitElement {
     let scheduleChanged = false;
     this.error = "";
     if (this.groupingConflicts.length) {
-      this.error = "Najpierw rozwiąż konflikt dni w grupach.";
+      this.error = t("Najpierw rozwiąż konflikt dni w grupach.");
     }
     if (!this.error && draft.groupingPresent && !this.groupingKnown) {
-      this.error = "Wybierz prawidłowe grupowanie dni.";
+      this.error = t("Wybierz prawidłowe grupowanie dni.");
     }
     if (!this.error && draft.settingsChanged) {
       if (draft.baselineSettings !== undefined && !isObject(draft.baselineSettings) && !draft.repairSettings) {
-        this.error = "Ustawienia stref są nieprawidłowe. Potwierdź ich zastąpienie przed zapisem.";
+        this.error = t("Ustawienia stref są nieprawidłowe. Potwierdź ich zastąpienie przed zapisem.");
       } else if (!this.groupingKnown) {
-        this.error = "Wybierz prawidłowe grupowanie dni.";
+        this.error = t("Wybierz prawidłowe grupowanie dni.");
       } else {
         const values = {};
-        for (const [key, label] of SETTINGS_FIELDS) {
+        for (const [key, label] of SETTINGS_FIELDS()) {
           const text = draft.settings[key].trim();
           const value = text === "" ? NaN : Number(text);
           if (!finite(value)) {
-            this.error = `${label}: podaj skończoną liczbę.`;
+            this.error = t("{{0}}: podaj skończoną liczbę.", label);
             break;
           }
           values[key] = value;
         }
         if (!this.error) {
           const climate = this.climateFor(draft.zone);
-          for (const [key, label] of SETTINGS_FIELDS.slice(0, 2)) {
+          for (const [key, label] of SETTINGS_FIELDS().slice(0, 2)) {
             const validation = this.validateTemperature(values[key], climate);
             if (validation) { this.error = `${label}: ${validation}`; break; }
           }
           if (!this.error) {
             const days = draft.days[draft.zone];
-            for (const [day, label] of DAYS) {
+            for (const [day, label] of DAYS()) {
               const schedule = valuesFromPoints(days[day]);
-              if (!schedule) { this.error = `${label}: sprawdź punkty i temperatury.`; break; }
+              if (!schedule) { this.error = t("{{0}}: sprawdź punkty i temperatury.", label); break; }
               const projected = modeProjection(schedule, "cozy", values);
-              if (!projected) { this.error = `${label}: nie można obliczyć temperatury komfortu.`; break; }
+              if (!projected) { this.error = t("{{0}}: nie można obliczyć temperatury komfortu.", label); break; }
               const invalid = projected.map((value) => this.validateTemperature(value, climate)).find(Boolean);
               if (invalid) { this.error = `${label}, komfort: ${invalid}`; break; }
             }
@@ -1433,10 +1437,10 @@ class HeatingSchedule extends LitElement {
       }
     }
     for (const zone of this.error ? [] : Object.keys(draft.days)) {
-      for (const [day, label] of DAYS) {
+      for (const [day, label] of DAYS()) {
         const values = valuesFromPoints(draft.days[zone][day]);
         if (!values) {
-          this.error = `${zone}, ${label}: sprawdź punkty i temperatury.`;
+          this.error = t("{{0}}, {{1}}: sprawdź punkty i temperatury.", zone, label);
           break;
         }
         const original = draft.baseline[zone][day];
@@ -1455,7 +1459,7 @@ class HeatingSchedule extends LitElement {
       }
       if (this.error) break;
     }
-    if (!this.error && !changed) this.error = "Harmonogram nie zawiera zmian do zapisania.";
+    if (!this.error && !changed) this.error = t("Harmonogram nie zawiera zmian do zapisania.");
     if (this.error) {
       this.requestUpdate();
       return;
@@ -1467,15 +1471,15 @@ class HeatingSchedule extends LitElement {
     try {
       const latest = this.helper;
       if (!["on", "off"].includes(latest?.state) || !validSchedule(latest.attributes?.schedule)) {
-        throw new Error("Stan aplikacji lub kompletny harmonogram jest niedostępny; zapis przerwany.");
+        throw new Error(t("Stan aplikacji lub kompletny harmonogram jest niedostępny; zapis przerwany."));
       }
       if (!sameSchedule(draft.baseline, latest.attributes.schedule)) {
-        throw new Error("Harmonogram zmienił się podczas edycji. Anuluj edycję i rozpocznij ją ponownie.");
+        throw new Error(t("Harmonogram zmienił się podczas edycji. Anuluj edycję i rozpocznij ją ponownie."));
       }
       if (!sameValue(draft.baselineSettings, latest.attributes.zoneSettings)) {
-        throw new Error("Ustawienia stref zmieniły się podczas edycji. Anuluj edycję i rozpocznij ją ponownie.");
+        throw new Error(t("Ustawienia stref zmieniły się podczas edycji. Anuluj edycję i rozpocznij ją ponownie."));
       }
-      if (!validSchedule(edited)) throw new Error("Wynikowy harmonogram jest nieprawidłowy.");
+      if (!validSchedule(edited)) throw new Error(t("Wynikowy harmonogram jest nieprawidłowy."));
 
       const updated = await this.hass.application.update("data", {
         revision: latest.revision, data: { ...(scheduleChanged ? { schedule: edited } : {}),
@@ -1483,15 +1487,15 @@ class HeatingSchedule extends LitElement {
       });
       const observed = this.hass.application.makeHelper(updated);
       if (!sameSchedule(edited, observed?.attributes?.schedule)) {
-        throw new Error("Nie potwierdzono zapisanego harmonogramu; możliwy konflikt. Sprawdź aktualny stan aplikacji.");
+        throw new Error(t("Nie potwierdzono zapisanego harmonogramu; możliwy konflikt. Sprawdź aktualny stan aplikacji."));
       }
       if (editedSettings !== undefined && !sameValue(editedSettings, observed?.attributes?.zoneSettings)) {
-        throw new Error("Nie potwierdzono zapisanych ustawień; możliwy konflikt. Sprawdź aktualny stan aplikacji.");
+        throw new Error(t("Nie potwierdzono zapisanych ustawień; możliwy konflikt. Sprawdź aktualny stan aplikacji."));
       }
       this.draft = null;
-      this.message = "Zmiany zapisano w Heating Manager. Aktualną nastawę grzejnika zobaczysz w podglądzie strefy.";
+      this.message = t("Zmiany zapisano w Heating Manager. Aktualną nastawę grzejnika zobaczysz w podglądzie strefy.");
     } catch (error) {
-      this.error = `Błąd zapisu lub potwierdzenia: ${error.message || error} Zapis mógł zostać wykonany; sprawdź stan aplikacji.`;
+      this.error = t("Błąd zapisu lub potwierdzenia: {{0}} Zapis mógł zostać wykonany; sprawdź stan aplikacji.", error.message || error);
     } finally {
       this.busy = false;
       this.requestUpdate();
@@ -1558,14 +1562,14 @@ class HeatingSchedule extends LitElement {
     const previewThermostat = this.thermostatPreview?.zone === zone;
     const showTargetArrow = finite(roomTemperature) && finite(target) && (roomUnit === "°C" || roomUnit === "°F");
     const publishedMode = this.helper?.attributes?.heating?.mode;
-    const modeLabel = MODES.find(([key]) => key === mode)?.[1] || mode || "nieznany";
+    const modeLabel = MODES().find(([key]) => key === mode)?.[1] || mode || t("nieznany");
     const currentTime = this.currentTime;
     const week = this.weekView;
     const editing = this.draft?.zone === zone;
     const editBlocked = editing && (this.groupingConflicts.length > 0 || (this.draft.groupingPresent && !this.groupingKnown));
     const collapsed = this.collapsedZones.has(zone) && !editing;
     const schedule = this.schedule?.[zone];
-    const chartDays = week ? DAYS.map(([key]) => key) : [this.selectedDay];
+    const chartDays = week ? DAYS().map(([key]) => key) : [this.selectedDay];
     const ready = helperAvailable && chartDays.length > 0 &&
       chartDays.every((day) => validDay(schedule?.[day]));
     const chartValues = editing && !week ? valuesFromPoints(this.draftPoints) :
@@ -1573,10 +1577,10 @@ class HeatingSchedule extends LitElement {
     const settings = helperAvailable ? data?.settings : null;
     const rawZoneSettings = this.helper?.attributes?.zoneSettings?.[zone];
     const groupingLabel = helperAvailable && isObject(rawZoneSettings)
-      ? GROUPINGS.find(([key]) => key === rawZoneSettings.scheduleGrouping)?.[1] : null;
+      ? GROUPINGS().find(([key]) => key === rawZoneSettings.scheduleGrouping)?.[1] : null;
     const settingsValid = isObject(rawZoneSettings) &&
-      SETTINGS_FIELDS.every(([key]) => finite(rawZoneSettings[key])) &&
-      GROUPINGS.some(([key]) => key === rawZoneSettings.scheduleGrouping);
+      SETTINGS_FIELDS().every(([key]) => finite(rawZoneSettings[key])) &&
+      GROUPINGS().some(([key]) => key === rawZoneSettings.scheduleGrouping);
     const projection = chartValues ? modeProjection(chartValues, mode, settings) : null;
     const currentBase = helperAvailable && currentTime && validDay(schedule?.[currentTime.day])
       ? schedule[currentTime.day][Math.floor(currentTime.quarter)] : null;
@@ -1600,8 +1604,8 @@ class HeatingSchedule extends LitElement {
         <div class="zone-header">
             <div class="zone-title">
               <h3>${name}</h3>
-              ${!editing && !collapsed ? html`<button class="edit-icon" aria-label=${`Edytuj harmonogram ${name}`}
-                title=${`Edytuj harmonogram ${name}`}
+              ${!editing && !collapsed ? html`<button class="edit-icon" aria-label=${t("Edytuj harmonogram {{0}}", name)}
+                title=${t("Edytuj harmonogram {{0}}", name)}
                 ?disabled=${!!this.draft || this.busy || !validSchedule(this.schedule) ||
                   !Object.hasOwn(this.schedule || {}, zone) || !helperAvailable}
                 @click=${() => this.startEdit(zone)}>
@@ -1609,8 +1613,8 @@ class HeatingSchedule extends LitElement {
                   <path d="M 4 20 L 5 16 L 17 4 L 20 7 L 8 19 Z M 15 6 L 18 9"></path>
                 </svg>
               </button>` : ""}
-              <button class="edit-icon" aria-label=${`${collapsed ? "Rozwiń" : "Zwiń"} strefę ${name}`}
-                title=${editing ? "Zakończ edycję, aby zwinąć strefę" : `${collapsed ? "Rozwiń" : "Zwiń"} strefę ${name}`}
+              <button class="edit-icon" aria-label=${t("{{0}} strefę {{1}}", collapsed ? t("Rozwiń") : t("Zwiń"), name)}
+                title=${editing ? t("Zakończ edycję, aby zwinąć strefę") : t("{{0}} strefę {{1}}", collapsed ? t("Rozwiń") : t("Zwiń"), name)}
                 aria-expanded=${String(!collapsed)} ?disabled=${editing || this.busy}
                 @click=${() => this.toggleZone(zone)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1620,8 +1624,8 @@ class HeatingSchedule extends LitElement {
             </div>
           <div class="zone-status">
             <div class="activity-details">
-              <span class="climate-activity ${activity.key}" role="img" aria-label=${`Stan głowicy: ${activity.label}. ${activity.description}`}
-                title=${`${activity.description} Stan z encji HA nie potwierdza fizycznego przepływu ciepła.`}>
+              <span class="climate-activity ${activity.key}" role="img" aria-label=${t("Stan głowicy: {{0}}. {{1}}", activity.label, activity.description)}
+                title=${t("{{0}} Stan z encji HA nie potwierdza fizycznego przepływu ciepła.", activity.description)}>
                 ${activity.key === "heating" ? modeIcon("cozy") : activity.key === "off" ? modeIcon("off") :
                   activity.key === "idle" ? svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M 8 6 V 18 M 16 6 V 18"></path></svg>` : modeIcon("unknown")}
                 <span aria-hidden="true">${activity.label}</span>
@@ -1636,7 +1640,7 @@ class HeatingSchedule extends LitElement {
         ${!editing ? this.renderGroupingDiagram(groupingLabel ? rawZoneSettings.scheduleGrouping : null) : ""}
         ${!collapsed ? html`<div class="zone-metrics">
           <button class="room-preview" type="button"
-            aria-label=${`W pomieszczeniu: ${temperature(roomTemperature, roomUnit)}. Przytrzymaj, aby podejrzeć temperaturę termostatu.${previewThermostat ? ` Termostat: ${temperature(thermostatTemperature, unit)}.` : ""}`}
+            aria-label=${t("W pomieszczeniu: {{0}}. Przytrzymaj, aby podejrzeć temperaturę termostatu.{{1}}", temperature(roomTemperature, roomUnit), previewThermostat ? ` Termostat: ${temperature(thermostatTemperature, unit)}.` : "")}
             title="Przytrzymaj, aby podejrzeć temperaturę termostatu."
             @pointerdown=${(event) => this.startThermostatPreview(zone, event)}
             @pointerup=${(event) => this.stopThermostatPreview(zone, event)}
@@ -1646,27 +1650,27 @@ class HeatingSchedule extends LitElement {
             @keyup=${(event) => this.stopThermostatPreview(zone, event)}
             @blur=${(event) => this.stopThermostatPreview(zone, event)}
             @contextmenu=${(event) => event.preventDefault()}>
-            ${this.renderMetric("W pomieszczeniu", roomTemperature, roomUnit, "room", "Temperatura z czujnika pomieszczenia.", "Pomieszczenie")}
+            ${this.renderMetric(t("W pomieszczeniu"), roomTemperature, roomUnit, "room", t("Temperatura z czujnika pomieszczenia."), t("Pomieszczenie"))}
             ${previewThermostat ? html`<small class="thermostat-preview">Termostat: ${temperature(thermostatTemperature, unit)}</small>` : ""}
           </button>
           ${showTargetArrow ? html`<span class="metric-arrow" role="img"
             aria-label="Porównanie temperatury pomieszczenia z celem ogrzewania; strzałka nie oznacza rzeczywistej zmiany temperatury."
             title="Porównanie z celem ogrzewania, nie kierunek rzeczywistej zmiany temperatury.">→</span>` : ""}
-          ${mode === "off" ? this.renderMetric("Ostatnia nastawa grzejnika", setpoint, unit, "radiator", "Ostatnia odczytana nastawa; w trybie wyłączenia nie jest bieżącym celem.", "Nastawa") : merged
-            ? this.renderMetric("Cel i nastawa", target, "°C", "radiator", "Cel i ostatnia odczytana nastawa grzejnika są zgodne.")
-            : html`${this.renderMetric("Cel", publishedTarget, "°C", "target", "Ostatni obliczony cel ogrzewania.")}
-              ${this.renderMetric("Nastawa grzejnika", setpoint, unit, "radiator", "Ostatnia odczytana nastawa grzejnika.", "Nastawa")}`}
+          ${mode === "off" ? this.renderMetric(t("Ostatnia nastawa grzejnika"), setpoint, unit, "radiator", t("Ostatnia odczytana nastawa; w trybie wyłączenia nie jest bieżącym celem."), t("Nastawa")) : merged
+            ? this.renderMetric(t("Cel i nastawa"), target, "°C", "radiator", t("Cel i ostatnia odczytana nastawa grzejnika są zgodne."))
+            : html`${this.renderMetric(t("Cel"), publishedTarget, "°C", "target", t("Ostatni obliczony cel ogrzewania."))}
+              ${this.renderMetric(t("Nastawa grzejnika"), setpoint, unit, "radiator", t("Ostatnia odczytana nastawa grzejnika."), t("Nastawa"))}`}
         </div>
         ${helperAvailable && !settingsValid ? html`<small class="warning">Ustawienia strefy są niedostępne lub nieprawidłowe; można je sprawdzić w edycji.</small>` : ""}
         ${finite(publishedTarget) && target === null
-          ? html`<small class="warning">Cel pochodzi z ostatnio opublikowanego stanu (tryb: ${publishedMode || "nieznany"}) i może nie odpowiadać bieżącemu trybowi.</small>`
+          ? html`<small class="warning">${t("Cel pochodzi z ostatnio opublikowanego stanu (tryb: {{0}}) i może nie odpowiadać bieżącemu trybowi.", MODES().find(([key]) => key === publishedMode)?.[1] ?? t("nieznany"))}</small>`
           : ""}
         ${mode === "cozy" || mode === "vacation" ? html`
           <details class="mode-detail">
             <summary>
               <strong>${mode === "cozy"
-                ? finite(settings?.cozyBoost) && finite(settings?.cozyMinimumTemperature) ? `Harmonogram ${deltaLabel(settings.cozyBoost)}` : "Ustawienia niedostępne"
-                : finite(settings?.vacationTemperature) ? `Stała ${settings.vacationTemperature} °C` : "Ustawienia niedostępne"}</strong>
+                ? finite(settings?.cozyBoost) && finite(settings?.cozyMinimumTemperature) ? `${t("Harmonogram")} ${deltaLabel(settings.cozyBoost)}` : t("Ustawienia niedostępne")
+                : finite(settings?.vacationTemperature) ? t("Stała {{0}} °C", settings.vacationTemperature) : t("Ustawienia niedostępne")}</strong>
               <span class="mode-help" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">
                 <circle cx="12" cy="12" r="9"></circle><path d="M 9.5 9 A 2.5 2.5 0 1 1 13 11.3 C 12 11.8 12 12.5 12 14 M 12 17 H 12.01"></path>
               </svg></span>
@@ -1681,17 +1685,17 @@ class HeatingSchedule extends LitElement {
                 ? html`<span>Cel nie zależy od harmonogramu; porównanie z planem zmienia się w ciągu dnia.</span>`
                 : html`<span>Brak poprawnej temperatury wyjazdowej w danych backendu.</span>`}
             ${finite(delta) ? html`<span>Teraz względem planu: <strong>${deltaLabel(delta)}</strong>
-              (${currentBase} → ${currentProjection} °C)${mode === "cozy" && currentBase + settings.cozyBoost < settings.cozyMinimumTemperature ? " · obowiązuje minimum komfortu" : ""}.</span>` : ""}
+              (${currentBase} → ${currentProjection} °C)${mode === "cozy" && currentBase + settings.cozyBoost < settings.cozyMinimumTemperature ? t(" · obowiązuje minimum komfortu") : ""}.</span>` : ""}
             <small>Wyliczenie poglądowe z ostatnio opublikowanych ustawień; dane mogą być opóźnione.</small>
             </div>
           </details>
         ` : mode === "off" ? html`<small>Tryb wyłączony; nie potwierdza wyłączenia grzejnika.
-          ${helperAvailable && typeof data?.powerStatus === "string" ? `Ostatni stan zasilania: ${{ off: "wyłączony", on: "włączony", turning_off: "wyłączanie", turning_on: "włączanie", unknown: "nieznany" }[data.powerStatus] || "nieznany"}.` : ""}</small>` :
+          ${helperAvailable && typeof data?.powerStatus === "string" ? t("Ostatni stan zasilania: {{0}}.", { off: t("wyłączony"), on: t("włączony"), turning_off: t("wyłączanie"), turning_on: t("włączanie"), unknown: t("nieznany") }[data.powerStatus] || t("nieznany")) : ""}</small>` :
           mode !== "schedule" ? html`<small class="warning">Nieznany lub niedostępny tryb: nie można obliczyć przebiegu docelowego.</small>` : ""}
         ${editing ? html`<div class="zoom-controls">
           <button ?disabled=${this.busy} aria-pressed=${String(this.editZoom)}
             @click=${() => { this.cancelGesture(); this.editZoom = !this.editZoom; this.requestUpdate(); }}>
-            ${this.editZoom ? "Dopasuj wykres" : "Powiększ wykres"}
+            ${this.editZoom ? t("Dopasuj wykres") : t("Powiększ wykres")}
           </button>
           ${this.editZoom ? html`
             <button ?disabled=${this.busy} aria-label="Przewiń wykres w lewo"
@@ -1702,7 +1706,7 @@ class HeatingSchedule extends LitElement {
         </div>` : ""}
         ${editing ? this.renderGroupingDiagram(this.draft.grouping) : ""}
         ${!chartValues
-          ? html`<small class="warning">Harmonogram ${week ? "tygodnia" : "wybranego dnia"} jest niedostępny lub nieprawidłowy.</small>`
+          ? html`<small class="warning">Harmonogram ${week ? "tygodnia" : t("wybranego dnia")} jest niedostępny lub nieprawidłowy.</small>`
           : this.renderChart(chartValues, week ? null : this.selectedDay, editing && !editBlocked ? {
             name, editing: true, compact: true, mode: "schedule", history, thermostatHistory, setpointHistory, rampAnalysis, legendZone: `edit:${zone}`,
           } : { week, target, name, compact: true, projection, mode, history, thermostatHistory, setpointHistory, outdoorHistory, zonePreview: true, legendZone: zone })}
@@ -1728,18 +1732,18 @@ class HeatingSchedule extends LitElement {
   }
 
   renderGroupingDiagram(grouping) {
-    const label = GROUPINGS.find(([key]) => key === grouping)?.[1];
-    if (!label) return html`<small class="zone-grouping">Grupowanie: ${"nieznane"}</small>`;
+    const label = GROUPINGS().find(([key]) => key === grouping)?.[1];
+    if (!label) return html`<small class="zone-grouping">Grupowanie: ${t("nieznane")}</small>`;
     return html`
       <div class="zone-grouping" aria-label=${label} title=${`Grupowanie: ${label}`} role="group">
         ${dayGroups(grouping).map((group) => html`<span class="grouping-days">
           ${group.map((day) => html`<button type="button" class="grouping-day ${!this.weekView && this.selectedDay === day ? "selected" : ""}"
-            aria-label=${DAYS.find(([key]) => key === day)[1]}
+            aria-label=${DAYS().find(([key]) => key === day)[1]}
             aria-pressed=${String(!this.weekView && this.selectedDay === day)}
             aria-current=${!this.weekView && this.selectedDay === day ? "date" : "false"}
             ?disabled=${this.busy} @click=${() => this.selectDay(day)}
-            title=${DAYS.find(([key]) => key === day)[1]}>
-            ${DAY_SHORT_LABELS[DAYS.findIndex(([key]) => key === day)]}
+            title=${DAYS().find(([key]) => key === day)[1]}>
+            ${DAY_SHORT_LABELS()[DAYS().findIndex(([key]) => key === day)]}
           </button>`)}
         </span>`)}
       </div>
@@ -1754,7 +1758,7 @@ class HeatingSchedule extends LitElement {
     const now = this.currentTime;
     const rampAnalysis = options.rampAnalysis?.forecast ? options.rampAnalysis : null;
     const nowIndex = now && (options.week
-      ? DAYS.findIndex(([key]) => key === now.day) * 96 + now.quarter
+      ? DAYS().findIndex(([key]) => key === now.day) * 96 + now.quarter
       : now.day === day ? now.quarter : null);
     const target = nowIndex !== null && nowIndex !== false && finite(options.target) ? options.target : null;
     const adjusted = options.mode !== "schedule" && options.projection ? options.projection : null;
@@ -1788,14 +1792,14 @@ class HeatingSchedule extends LitElement {
     const pointDetails = comparisonPeriods(adjusted || values, adjusted || values);
     const accessiblePeriods = pointDetails.map((period) => {
       const dayIndex = Math.floor(period.start / 96);
-      const prefix = options.week ? `${DAYS[dayIndex][1]} ` : "";
+      const prefix = options.week ? `${DAYS()[dayIndex][1]} ` : "";
       const start = options.week ? period.start % 96 : period.start;
       const end = options.week ? period.end - dayIndex * 96 : period.end;
       return `${prefix}${timeLabel(start)}–${timeLabel(end)}: ${period.base} stopni`;
     }).join(", ");
     const comparisons = adjusted ? comparisonPeriods(values, adjusted) : [];
     const labels = options.week
-      ? DAYS.map(([, label], index) => ({ index: index * 96 + 48, label: label.slice(0, 3) }))
+      ? DAYS().map(([, label], index) => ({ index: index * 96 + 48, label: label.slice(0, 3) }))
       : [0, 24, 48, 72, 96].map((index) => ({ index, label: timeLabel(index) }));
     return html`
       <div class="chart ${zoomed ? "chart-zoomed" : ""} ${options.zonePreview ? "chart-preview" : ""}"
@@ -1808,11 +1812,11 @@ class HeatingSchedule extends LitElement {
           @pointercancel=${(event) => { if (this.gesture?.pointerId === event.pointerId) { this.cancelGesture(); this.requestUpdate(); } }}
           @lostpointercapture=${(event) => { if (this.gesture?.pointerId === event.pointerId) { this.cancelGesture(); this.requestUpdate(); } }}
           aria-label=${(options.templatePreview
-            ? `Porównanie szkicu z profilem ${options.name}, ${DAYS.find(([key]) => key === day)?.[1]}.`
+            ? t("Porównanie szkicu z profilem {{0}}, {{1}}.", options.name, DAYS().find(([key]) => key === day)?.[1])
             : options.week
-            ? `Plan bazowy tygodnia, ${options.name}. ${adjusted ? "Uwzględniono wyliczony przebieg aktualnego trybu. " : ""}${target === null ? "Cel nieznany." : `Ostatni cel ogrzewania: ${target} stopni.`}`
-            : `Planowana temperatura, ${DAYS.find(([key]) => key === day)?.[1]}.${target === null ? "" : ` Ostatni cel ogrzewania: ${target} stopni.`}`) +
-            ` ${adjusted ? "Kolorowa linia" : "Plan"}: ${accessiblePeriods}. ${setpointHistory.some((dayValues) => dayValues.some(finite)) ? "Linia nastawy pokazuje zarejestrowany atrybut temperature encji termostatu w danym trybie. " : ""}${rampAnalysis ? "Fioletowa linia przerywana pokazuje prognozę pomieszczenia. Zielona przerywana pokazuje wygładzony plan, a zielona ciągła prognozę po zmianie planu. " : ""}${outdoorValues.length ? `Temperatura zewnętrzna ma osobną skalę po prawej: od ${outdoorMin} do ${outdoorMax} °C. ` : ""}Orientacyjne tło: dzień 06:00–18:00, noc 18:00–06:00.`}>
+            ? t("Plan bazowy tygodnia, {{0}}. {{1}}{{2}}", options.name, adjusted ? t("Uwzględniono wyliczony przebieg aktualnego trybu. ") : "", target === null ? t("Cel nieznany.") : t("Ostatni cel ogrzewania: {{0}} stopni.", target))
+            : t("Planowana temperatura, {{0}}.{{1}}", DAYS().find(([key]) => key === day)?.[1], target === null ? "" : t(" Ostatni cel ogrzewania: {{0}} stopni.", target))) +
+            t(" {{0}}: {{1}}. {{2}}{{3}}{{4}}Orientacyjne tło: dzień 06:00–18:00, noc 18:00–06:00.", adjusted ? t("Kolorowa linia") : t("Plan"), accessiblePeriods, setpointHistory.some((dayValues) => dayValues.some(finite)) ? t("Linia nastawy pokazuje zarejestrowany atrybut temperature encji termostatu w danym trybie. ") : "", rampAnalysis ? t("Fioletowa linia przerywana pokazuje prognozę pomieszczenia. Zielona przerywana pokazuje wygładzony plan, a zielona ciągła prognozę po zmianie planu. ") : "", outdoorValues.length ? t("Temperatura zewnętrzna ma osobną skalę po prawej: od {{0}} do {{1}} °C. ", outdoorMin, outdoorMax) : "")}>
           ${Array.from({ length: options.week ? 7 : 1 }, (_, index) => {
             const start = index * 96;
             return svg`
@@ -1831,7 +1835,7 @@ class HeatingSchedule extends LitElement {
           ${labels.map(({ index, label }) => svg`
             <text x=${x(index)} y="205" text-anchor="middle" class="axis-label">${label}</text>
           `)}
-          ${options.week ? DAYS.map((_, index) => svg`
+          ${options.week ? DAYS().map((_, index) => svg`
             <line x1=${x(index * 96)} x2=${x(index * 96)} y1="35" y2="180" class="grid-line"></line>
           `) : ""}
           ${(visible("projection") ? comparisons : []).map((period) => svg`
@@ -1911,7 +1915,7 @@ class HeatingSchedule extends LitElement {
               class="ramp-recommendation-line"></line>
             <circle cx=${x(point.start)} cy=${y(point.value)} r="5"
               class="ramp-recommendation-point">
-              <title>${options.week ? `${DAYS[Math.floor(point.start / 96)][1]} ` : ""}Proponowany punkt ${timeLabel(options.week ? point.start % 96 : point.start)} · ${point.value} °C</title>
+              <title>${options.week ? `${DAYS()[Math.floor(point.start / 96)][1]} ` : ""}Proponowany punkt ${timeLabel(options.week ? point.start % 96 : point.start)} · ${point.value} °C</title>
             </circle>
           `) || "" : ""}
           ${!options.editing && adjusted && visible("projection") ? labeledSegments.map((segment) => svg`
@@ -1943,7 +1947,7 @@ class HeatingSchedule extends LitElement {
               text-anchor="middle" class="point-temperature">${point.value}</text>
             ${index > 0 ? svg`
               <g class="delete-point" role="button" tabindex=${this.busy ? "-1" : "0"}
-                aria-label=${`Usuń ${redundantPoint(this.draftPoints, index) ? "zbędny " : ""}punkt ${timeLabel(point.start)}`}
+                aria-label=${t("Usuń {{0}}punkt {{1}}", redundantPoint(this.draftPoints, index) ? t("zbędny ") : "", timeLabel(point.start))}
                 aria-disabled=${String(this.busy)} data-remove-point=${index}
                 transform=${`translate(${x(point.start) + 22} ${y(Number(point.value)) + 15})`}
                 @pointerdown=${(event) => { event.stopPropagation(); }}
@@ -1964,17 +1968,17 @@ class HeatingSchedule extends LitElement {
         </svg>
       </div>
       ${this.renderPreviewLegend(options.legendZone, [
-        ["plan", options.templatePreview ? "Linia przerywana: bieżący szkic" : adjusted ? "Linia przerywana: plan bazowy" : "Linia: plan bazowy", ""],
-        ...(adjusted ? [["projection", options.templatePreview ? "Profil pomieszczenia" : "Wyliczenie trybu", ""]] : []),
+        ["plan", options.templatePreview ? t("Linia przerywana: bieżący szkic") : adjusted ? t("Linia przerywana: plan bazowy") : t("Linia: plan bazowy"), ""],
+        ...(adjusted ? [["projection", options.templatePreview ? t("Profil pomieszczenia") : t("Wyliczenie trybu"), ""]] : []),
         ...(rampAnalysis ? [
-          ["forecast", "Szacowana temperatura pomieszczenia", "ramp-forecast-key"],
-          ["recommendedForecast", "Prognoza po zmianie planu", "ramp-recommended-key"],
-          ["recommendedPlan", "Proponowany wygładzony plan i punkty", "ramp-recommended-key"],
+          ["forecast", t("Szacowana temperatura pomieszczenia"), "ramp-forecast-key"],
+          ["recommendedForecast", t("Prognoza po zmianie planu"), "ramp-recommended-key"],
+          ["recommendedPlan", t("Proponowany wygładzony plan i punkty"), "ramp-recommended-key"],
         ] : []),
-        ...(setpointHistory.some((day) => day.some(finite)) ? [["setpoint", "Nastawa termostatu (historia HA)", "setpoint-history-key"]] : []),
-        ...(history.some((day) => day.some(finite)) ? [["history", "Czujnik pomieszczenia", "history-key"]] : []),
-        ...(thermostatHistory.some((day) => day.some(finite)) ? [["thermostat", "Termostat", "thermostat-history-key"]] : []),
-        ...(outdoorValues.length ? [["outdoor", "Na zewnątrz · prawa skala", "outdoor-history-key"]] : []),
+        ...(setpointHistory.some((day) => day.some(finite)) ? [["setpoint", t("Nastawa termostatu (historia HA)"), "setpoint-history-key"]] : []),
+        ...(history.some((day) => day.some(finite)) ? [["history", t("Czujnik pomieszczenia"), "history-key"]] : []),
+        ...(thermostatHistory.some((day) => day.some(finite)) ? [["thermostat", t("Termostat"), "thermostat-history-key"]] : []),
+        ...(outdoorValues.length ? [["outdoor", t("Na zewnątrz · prawa skala"), "outdoor-history-key"]] : []),
         ...(target !== null ? [["target", `Cel: ${target} °C`, "target-key"]] : []),
       ])}
       ${!options.compact ? html`
@@ -2018,28 +2022,28 @@ class HeatingSchedule extends LitElement {
   getRampAnalysis() {
     if (!this.draft) return null;
     if (!this.config.time_zone) {
-      return { error: "Analiza wymaga time_zone, ponieważ korzysta z historii czujnika temperatury." };
+      return { error: t("Analiza wymaga time_zone, ponieważ korzysta z historii czujnika temperatury.") };
     }
     if (this.historyError) return { error: this.historyError };
     const sensorId = this.zones[this.draft.zone]?.temperatureSensor;
     const history = typeof sensorId === "string" ? this.history[sensorId] : null;
     if (!isObject(history)) {
-      return { error: "Brak historii skonfigurowanego czujnika temperatury pomieszczenia." };
+      return { error: t("Brak historii skonfigurowanego czujnika temperatury pomieszczenia.") };
     }
     const rates = estimateTemperatureRates(history);
     const week = this.rampAnalysisScope === "week";
-    const analysisDays = week ? DAYS.map(([day]) => day) : [this.draft.day];
+    const analysisDays = week ? DAYS().map(([day]) => day) : [this.draft.day];
     const values = analysisDays.flatMap((day) => {
       const points = this.draft.days[this.draft.zone][day];
       return valuesFromPoints(points) || [];
     });
     if (!values.length || values.length !== analysisDays.length * 96) {
-      return { error: "Szkic zawiera nieprawidłowe temperatury; popraw go przed analizą." };
+      return { error: t("Szkic zawiera nieprawidłowe temperatury; popraw go przed analizą.") };
     }
     const initialDay = week ? "mon" : this.draft.day;
     const initialTemperature = history[initialDay]?.[0];
     if (!finite(initialTemperature)) {
-      return { error: `Brak temperatury czujnika o 00:00 dla ${DAYS.find(([day]) => day === initialDay)?.[1]}.` };
+      return { error: t("Brak temperatury czujnika o 00:00 dla {{0}}.", DAYS().find(([day]) => day === initialDay)?.[1]) };
     }
     const result = analyzeTemperatureSchedule(values, initialTemperature, rates);
     return {
@@ -2055,28 +2059,28 @@ class HeatingSchedule extends LitElement {
     const analysis = this.getRampAnalysis();
     if (analysis?.error || this.groupingConflicts.length ||
         (this.draft.groupingPresent && !this.groupingKnown)) {
-      this.error = analysis?.error || "Uzgodnij grupowanie dni przed zastosowaniem planu.";
+      this.error = analysis?.error || t("Uzgodnij grupowanie dni przed zastosowaniem planu.");
       this.requestUpdate();
       return;
     }
     const days = this.draft.days[this.draft.zone];
     const proposals = analysis.week
-      ? Object.fromEntries(DAYS.map(([day], index) =>
+      ? Object.fromEntries(DAYS().map(([day], index) =>
         [day, analysis.recommendedValues.slice(index * 96, (index + 1) * 96)]))
       : { [this.draft.day]: analysis.recommendedValues };
-    const groups = this.groupingKnown ? dayGroups(this.draft.grouping) : DAYS.map(([day]) => [day]);
+    const groups = this.groupingKnown ? dayGroups(this.draft.grouping) : DAYS().map(([day]) => [day]);
     for (const group of groups) {
       const selected = group.filter((day) => proposals[day]);
       if (!selected.length) continue;
       const first = proposals[selected[0]];
       if (selected.some((day) => !sameValue(first, proposals[day]))) {
-        this.error = "Propozycje tygodnia różnią się w połączonej grupie dni. Zastosuj analizę wybranego dnia do grupy lub zmień grupowanie.";
+        this.error = t("Propozycje tygodnia różnią się w połączonej grupie dni. Zastosuj analizę wybranego dnia do grupy lub zmień grupowanie.");
         this.requestUpdate();
         return;
       }
       const invalid = first.map((value) => this.validateTemperature(value, this.climateFor(this.draft.zone))).find(Boolean);
       if (invalid) {
-        this.error = `Nie można zastosować planu: ${invalid}`;
+        this.error = t("Nie można zastosować planu: {{0}}", invalid);
         this.requestUpdate();
         return;
       }
@@ -2089,15 +2093,15 @@ class HeatingSchedule extends LitElement {
       group.forEach((day) => { days[day] = points; });
     }
     this.error = "";
-    this.message = "Wygładzony plan zastosowano w szkicu. Zapisz, aby zachować zmiany.";
+    this.message = t("Wygładzony plan zastosowano w szkicu. Zapisz, aby zachować zmiany.");
     this.requestUpdate();
   }
 
   renderRampAnalysis(analysis) {
     if (analysis.error) return html`<small class="warning" role="alert">${analysis.error}</small>`;
-    const rates = `Tempo z historii: wzrost ${analysis.rates.heating.toFixed(2)} °C/h, spadek ${analysis.rates.cooling.toFixed(2)} °C/h`;
+    const rates = t("Tempo z historii: wzrost {{0}} °C/h, spadek {{1}} °C/h", analysis.rates.heating.toFixed(2), analysis.rates.cooling.toFixed(2));
     return html`
-      <small>${rates}. Plan jest wygładzany punktami pośrednimi (zmiany do 1 °C), z odstępami wynikającymi z tempa. Nie gwarantuje to osiągnięcia temperatury pomieszczenia na czas. ${analysis.historyDate ? `Początek: ${analysis.historyDate}.` : ""}</small>
+      <small>${rates}. Plan jest wygładzany punktami pośrednimi (zmiany do 1 °C), z odstępami wynikającymi z tempa. Nie gwarantuje to osiągnięcia temperatury pomieszczenia na czas. ${analysis.historyDate ? t("Początek: {{0}}.", analysis.historyDate) : ""}</small>
       ${analysis.week ? html`
         <small>Prognoza tygodnia zaczyna się od temperatury z poniedziałku o 00:00. Historia poszczególnych dni to ich ostatnie wystąpienia, a nie ciągły pomiar jednego tygodnia.</small>
         ${this.renderChart(analysis.values, null, {
@@ -2105,7 +2109,7 @@ class HeatingSchedule extends LitElement {
           name: this.zones[this.draft.zone]?.name || this.draft.zone,
           compact: true,
           mode: "schedule",
-          history: DAYS.map(([day]) => this.history[this.zones[this.draft.zone]?.temperatureSensor]?.[day] || Array(96).fill(null)),
+          history: DAYS().map(([day]) => this.history[this.zones[this.draft.zone]?.temperatureSensor]?.[day] || Array(96).fill(null)),
           rampAnalysis: analysis,
         })}
       ` : ""}
@@ -2113,7 +2117,7 @@ class HeatingSchedule extends LitElement {
         <ul class="ramp-results">
           ${analysis.transitions.map((transition) => {
             const transitionDay = analysis.week
-              ? DAYS[Math.floor(transition.index / 96)]?.[1] : DAYS.find(([day]) => day === this.draft.day)?.[1];
+              ? DAYS()[Math.floor(transition.index / 96)]?.[1] : DAYS().find(([day]) => day === this.draft.day)?.[1];
             const transitionTime = timeLabel(analysis.week ? transition.index % 96 : transition.index);
             return html`<li class=${transition.reachable ? "" : "warning"}>
               <strong>${transitionDay ? `${transitionDay} · ` : ""}${transitionTime}: ${transition.target} °C</strong>
@@ -2122,7 +2126,7 @@ class HeatingSchedule extends LitElement {
                 ? html`<span>Propozycja stopniowego przejścia bez przesuwania pełnej nastawy wcześniej:</span>`
                 : html`<span>Za mało czasu: proponowany cel ograniczono o ${transition.remaining.toFixed(1)} °C.</span>`}
               ${transition.points.map((point) => html`<span>
-                ${analysis.week ? `${DAYS[Math.floor(point.start / 96)][1]} ` : ""}${timeLabel(analysis.week ? point.start % 96 : point.start)} → ${point.value} °C
+                ${analysis.week ? `${DAYS()[Math.floor(point.start / 96)][1]} ` : ""}${timeLabel(analysis.week ? point.start % 96 : point.start)} → ${point.value} °C
               </span>`)}
             </li>`;
           })}
@@ -2145,7 +2149,7 @@ class HeatingSchedule extends LitElement {
       finite(attrs.target_temp_step) && attrs.target_temp_step > 0;
     return html`
       <div class="editor">
-        <strong>Punkty: ${this.zones[draft.zone]?.name || draft.zone} · ${DAYS.find(([key]) => key === draft.day)?.[1]}</strong>
+        <strong>Punkty: ${this.zones[draft.zone]?.name || draft.zone} · ${DAYS().find(([key]) => key === draft.day)?.[1]}</strong>
         <details class="settings">
           <summary>Ustawienia strefy i grupowanie dni</summary>
           <div class="settings-content">
@@ -2155,7 +2159,7 @@ class HeatingSchedule extends LitElement {
               <label class="repair-settings"><input type="checkbox" ?checked=${!!draft.repairSettings}
                 ?disabled=${this.busy} @change=${(event) => { draft.repairSettings = event.target.checked; draft.settingsChanged = true; this.requestUpdate(); }}>
                 Zastąp nieprawidłowe ustawienia stref nowym obiektem</label>` : ""}
-            ${SETTINGS_FIELDS.map(([key, label, description]) => html`<label>${label}
+            ${SETTINGS_FIELDS().map(([key, label, description]) => html`<label>${label}
               <input type="number" step="any" .value=${draft.settings[key]} ?disabled=${this.busy}
                 aria-describedby=${"schedule-help-"+key}
                 @input=${(event) => { draft.settings[key] = event.target.value; draft.settingsChanged = true; this.requestUpdate(); }}>
@@ -2164,7 +2168,7 @@ class HeatingSchedule extends LitElement {
             <label>Grupowanie dni
               <select aria-describedby="schedule-grouping-help" ?disabled=${this.busy} @change=${(event) => this.setGrouping(event.target.value)}>
                 <option value="" ?selected=${!this.groupingKnown}>Nieznane — wybierz grupowanie</option>
-                ${GROUPINGS.map(([key, label]) => html`<option value=${key} ?selected=${draft.grouping === key}>${label}</option>`)}
+                ${GROUPINGS().map(([key, label]) => html`<option value=${key} ?selected=${draft.grouping === key}>${label}</option>`)}
               </select>
             </label>
             <small id="schedule-grouping-help">Dni z tej samej grupy mają wspólny plan. Jeśli obecnie się różnią, wybierz dzień, którego plan zastosujesz do całej grupy.</small>
@@ -2175,16 +2179,16 @@ class HeatingSchedule extends LitElement {
         ${conflicts.length ? html`
           <div class="group-conflicts" role="alert">
             <strong>Dni w grupach różnią się. Wybierz źródło dla każdej grupy.</strong>
-            ${conflicts.map((group) => html`<label>${group.map((day) => DAYS.find(([key]) => key === day)[1]).join(", ")}
+            ${conflicts.map((group) => html`<label>${group.map((day) => DAYS().find(([key]) => key === day)[1]).join(", ")}
               <select ?disabled=${this.busy} @change=${(event) => { draft.conflictSources[group[0]] = event.target.value; this.requestUpdate(); }}>
                 <option value="" ?selected=${!draft.conflictSources[group[0]]}>Wybierz dzień źródłowy</option>
-                ${group.map((day) => html`<option value=${day} ?selected=${draft.conflictSources[group[0]] === day}>${DAYS.find(([key]) => key === day)[1]}</option>`)}
+                ${group.map((day) => html`<option value=${day} ?selected=${draft.conflictSources[group[0]] === day}>${DAYS().find(([key]) => key === day)[1]}</option>`)}
               </select>
             </label>`)}
             <small>Potwierdzenie zastąpi pozostałe dni grupy w szkicu; zapis nastąpi dopiero po wybraniu „Zapisz”.</small>
             <button ?disabled=${this.busy} @click=${() => this.resolveGrouping()}>Potwierdź grupy</button>
           </div>` : ""}
-        ${this.groupingKnown && !conflicts.length ? html`<small>Edytowane dni: ${dayGroups(draft.grouping).find((group) => group.includes(draft.day)).map((day) => DAYS.find(([key]) => key === day)[1]).join(", ")}.</small>` : ""}
+        ${this.groupingKnown && !conflicts.length ? html`<small>Edytowane dni: ${dayGroups(draft.grouping).find((group) => group.includes(draft.day)).map((day) => DAYS().find(([key]) => key === day)[1]).join(", ")}.</small>` : ""}
         ${!blocked ? html`
         <small>Temperatura obowiązuje od punktu do następnego punktu. Przesuwaj granice co 15 minut; zmiany są widoczne na wykresie przed zapisem.</small>
         <div class="ramp-analysis">
@@ -2214,7 +2218,7 @@ class HeatingSchedule extends LitElement {
             </label>
             <label>Z dnia
               <select ?disabled=${this.busy} @change=${(event) => { this.copyDay = event.target.value; this.requestUpdate(); }}>
-                ${DAYS.map(([day, label]) => html`<option value=${day} ?selected=${this.copyDay === day}>${label}</option>`)}
+                ${DAYS().map(([day, label]) => html`<option value=${day} ?selected=${this.copyDay === day}>${label}</option>`)}
               </select>
             </label>
             <button ?disabled=${this.busy} @click=${() => this.copyScheduleDay()}>Kopiuj</button>
@@ -2232,18 +2236,18 @@ class HeatingSchedule extends LitElement {
             <div class="point">
               <div class="point-heading">
                 <strong>${timeLabel(point.start)}–${timeLabel(end)}</strong>
-                ${index ? html`<button class="remove" ?disabled=${this.busy} aria-label=${`Usuń punkt ${timeLabel(point.start)}`}
+                ${index ? html`<button class="remove" ?disabled=${this.busy} aria-label=${t("Usuń punkt {{0}}", timeLabel(point.start))}
                   @click=${() => { points.splice(index, 1); this.error = ""; this.requestUpdate(); }}>Usuń</button>` : ""}
               </div>
               <div class="point-controls">
                 ${index ? html`<label class="boundary">Granica: ${timeLabel(point.start)}
                   <input type="range" min=${min} max=${max} step="1" .value=${String(point.start)}
-                    aria-label=${`Granica punktu ${index + 1}`} ?disabled=${this.busy}
+                    aria-label=${t("Granica punktu {{0}}", index + 1)} ?disabled=${this.busy}
                     @input=${(event) => this.movePoint(index, event.target.value)} />
                 </label>` : html`<small>Początek dnia</small>`}
                 <label>Temperatura (°C)
                   <input type="number" step="any" .value=${point.value}
-                    aria-label=${`Temperatura od ${timeLabel(point.start)}`} ?disabled=${this.busy}
+                    aria-label=${t("Temperatura od {{0}}", timeLabel(point.start))} ?disabled=${this.busy}
                     @input=${(event) => { point.value = event.target.value; this.requestUpdate(); }} />
                 </label>
               </div>
@@ -2286,12 +2290,12 @@ class HeatingSchedule extends LitElement {
     if (selected) {
       try {
         const room = selected.rooms[this.templateRoom];
-        if (!isObject(room)) throw new Error("Nieprawidłowy profil pomieszczenia.");
+        if (!isObject(room)) throw new Error(t("Nieprawidłowy profil pomieszczenia."));
         const weekday = expandTemplatePeriods(room.weekdays);
         const weekend = expandTemplatePeriods(room.weekend);
         preview = { weekday, weekend };
       } catch (error) {
-        previewError = `Nieprawidłowy profil: ${error.message || error}`;
+        previewError = t("Nieprawidłowy profil: {{0}}", error.message || error);
       }
     }
     const current = valuesFromPoints(this.draftPoints);
@@ -2312,7 +2316,7 @@ class HeatingSchedule extends LitElement {
             this.requestUpdate();
           }}>
             <option value="" ?selected=${!this.templateRoom}>Wybierz pomieszczenie</option>
-            ${rooms.map((room) => html`<option value=${room} ?selected=${this.templateRoom === room}>${ROOM_LABELS[room] || room}</option>`)}
+            ${rooms.map((room) => html`<option value=${room} ?selected=${this.templateRoom === room}>${ROOM_LABELS()[room] || room}</option>`)}
           </select>
         </label>
         ${this.templateRoom ? html`
@@ -2330,10 +2334,10 @@ class HeatingSchedule extends LitElement {
           ${typeof selected.description === "string" ? html`<small>${selected.description}</small>` : ""}
           ${previewError ? html`<small class="warning">${previewError}</small>` : ""}
           ${candidate && current ? html`
-            <strong>Porównanie · ${DAYS.find(([day]) => day === this.draft.day)?.[1]} (${isWeekend ? "weekend" : "dzień roboczy"})</strong>
+            <strong>Porównanie · ${DAYS().find(([day]) => day === this.draft.day)?.[1]} (${isWeekend ? "weekend" : t("dzień roboczy")})</strong>
             ${this.renderChart(current, this.draft.day, {
               compact: true, projection: candidate, mode: "template",
-              templatePreview: true, name: ROOM_LABELS[this.templateRoom] || this.templateRoom,
+              templatePreview: true, name: ROOM_LABELS()[this.templateRoom] || this.templateRoom,
             })}
           ` : candidate ? html`<small class="warning">Popraw temperatury w szkicu, aby zobaczyć porównanie.</small>` : ""}
           <small class="warning">Wczytanie zastąpi cały tydzień strefy ${zoneName} w szkicu, w tym niezapisane zmiany. Pozostałe strefy nie zostaną zmienione.</small>
@@ -2355,10 +2359,10 @@ class HeatingSchedule extends LitElement {
     const demandHigh = Math.max(100, data.valveCount * 100);
     const demandY = (value) => 350 - value / demandHigh * 70;
     const modeY = (mode) => {
-      const index = MODES.findIndex(([key]) => key === mode);
+      const index = MODES().findIndex(([key]) => key === mode);
       return index < 0 ? 380 : 460 - index * 20;
     };
-    const label = (time) => new Intl.DateTimeFormat("pl-PL", {
+    const label = (time) => new Intl.DateTimeFormat(language, {
       timeZone: this.config.time_zone, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
     }).format(new Date(time));
     const line = (key, scale, step = false) => {
@@ -2384,14 +2388,14 @@ class HeatingSchedule extends LitElement {
       <div class="chart central-chart">
         <svg viewBox="0 0 980 515" role="img"
           aria-label="Historia wszystkich stref: średnia, minimum i maksimum temperatury, temperatura zewnętrzna, suma procentów grzania oraz linia trybu. Szczegóły dostępne suwakiem i w zestawieniu okresów.">
-          ${[...MODES, [null, "Nieznany"]].map(([mode, name]) => svg`
+          ${[...MODES(), [null, t("Nieznany")]].map(([mode, name]) => svg`
             <line x1="65" x2="825" y1=${modeY(mode)} y2=${modeY(mode)} class="grid-line"></line>
             <text x="835" y=${modeY(mode) + 4} class="axis-label central-mode-label">${name}</text>
           `)}
           ${visible("mode") ? data.modes.map((period, index) => svg`
             <rect x=${x(period.start)} y="40" width=${x(period.end) - x(period.start)} height="200"
               fill=${period.mode === "vacation" ? "#1687d1" : period.mode === "cozy" ? "#d97706" : period.mode === "off" ? "#777" : "#18864b"}
-              opacity=".08"><title>${MODES.find(([key]) => key === period.mode)?.[1] || "Nieznany"}: ${label(period.start)} – ${label(period.end)}</title></rect>
+              opacity=".08"><title>${MODES().find(([key]) => key === period.mode)?.[1] || t("Nieznany")}: ${label(period.start)} – ${label(period.end)}</title></rect>
             <path d=${`M ${x(period.start)} ${modeY(period.mode)} H ${x(period.end)}`}
               class="central-mode-line"></path>
             ${markedChanges.has(period.start) ? svg`<line x1=${x(period.start)} x2=${x(period.start)} y1="40" y2="350" class="central-mode-change"></line>` : ""}
@@ -2421,12 +2425,12 @@ class HeatingSchedule extends LitElement {
         </svg>
       </div>
       ${this.renderPreviewLegend("central", [
-        ["mean", "Średnia stref", "central-mean-key"],
-        ["min", "Minimum stref", "central-min-key"],
-        ["max", "Maksimum stref", "central-max-key"],
-        ["outdoor", "Na zewnątrz", "outdoor-history-key"],
-        ["demand", `Suma grzania · ${data.valveCount}/${data.zoneCount} stref`, "central-demand-key"],
-        ["mode", "Tryb i tło", "central-mode-key"],
+        ["mean", t("Średnia stref"), "central-mean-key"],
+        ["min", t("Minimum stref"), "central-min-key"],
+        ["max", t("Maksimum stref"), "central-max-key"],
+        ["outdoor", t("Na zewnątrz"), "outdoor-history-key"],
+        ["demand", t("Suma grzania · {{0}}/{{1}} stref", data.valveCount, data.zoneCount), "central-demand-key"],
+        ["mode", t("Tryb i tło"), "central-mode-key"],
       ])}
       <small>Linia trybu: poziom odpowiada nazwie po prawej, nie mocy grzania. Pionowy skok oznacza zmianę trybu.</small>
       ${selected ? html`
@@ -2435,9 +2439,9 @@ class HeatingSchedule extends LitElement {
             .value=${String(Math.min(this.centralSample, data.samples.length - 1))} aria-label="Moment na wykresie analizy centralnej"
             @input=${(event) => { this.centralSample = Number(event.target.value); this.requestUpdate(); }}>
         </label>
-        <small>Tryb: ${MODES.find(([key]) => key === selectedMode)?.[1] || "Nieznany"} ·
+        <small>Tryb: ${MODES().find(([key]) => key === selectedMode)?.[1] || t("Nieznany")} ·
           średnia ${reading(selected.mean)} · min ${reading(selected.min)} · max ${reading(selected.max)} ·
-          zewnętrzna ${reading(selected.outdoor)} · suma grzania ${finite(selected.demand) ? `${selected.demand.toFixed(1)}%` : "Nieznana"}</small>
+          zewnętrzna ${reading(selected.outdoor)} · suma grzania ${finite(selected.demand) ? `${selected.demand.toFixed(1)}%` : t("Nieznana")}</small>
       ` : ""}
     `;
   }
@@ -2445,7 +2449,7 @@ class HeatingSchedule extends LitElement {
   renderCentralAnalysis() {
     const zones = Object.values(this.zones);
     const stats = zoneStatistics(zones.map((zone) => sensorTemperature(this.hass.states[zone.temperatureSensor])));
-    const liveHeating = [["position", "Otwarcie zaworów"], ["heating_demand", "Demand · zapotrzebowanie"]].map(([kind, label]) => {
+    const liveHeating = [["position", t("Otwarcie zaworów")], ["heating_demand", t("Demand · zapotrzebowanie")]].map(([kind, label]) => {
       const configured = zones.filter((zone) => zone.valve?.kind === kind && typeof zone.valve.entity === "string");
       const values = configured.map((zone) => percentageValue(this.hass.states[zone.valve.entity]));
       const count = values.filter(finite).length;
@@ -2458,7 +2462,7 @@ class HeatingSchedule extends LitElement {
     const baseline = rows.find((row) => row.mode === "schedule");
     const difference = (value, reference) => finite(value) && finite(reference)
       ? deltaLabel(Math.round((value - reference) * 10) / 10) : "—";
-    const dateLabel = (time) => new Intl.DateTimeFormat("pl-PL", {
+    const dateLabel = (time) => new Intl.DateTimeFormat(language, {
       timeZone: this.config.time_zone, dateStyle: "short", timeStyle: "short",
     }).format(new Date(time));
     const coverage = (valid, total) => `${Math.round(valid / total * 100)}%`;
@@ -2472,8 +2476,8 @@ class HeatingSchedule extends LitElement {
         <div class="row live-heating" aria-label="Bieżące otwarcie zaworów i demand">
           ${liveHeating.map((metric) => html`<div class="zone-metric">
             <span class="metric-label">${metric.label} · teraz</span>
-            <strong>${finite(metric.mean) ? `${metric.mean.toFixed(1)}%` : "Nieznane"}</strong>
-            <small>Średnia · suma ${finite(metric.sum) ? `${metric.sum.toFixed(1)}%` : "nieznana"}</small>
+            <strong>${finite(metric.mean) ? `${metric.mean.toFixed(1)}%` : t("Nieznane")}</strong>
+            <small>Średnia · suma ${finite(metric.sum) ? `${metric.sum.toFixed(1)}%` : t("Nieznana")}</small>
             <small>Dostępne: ${metric.count}/${metric.total} · skonfigurowane w ${metric.total}/${zones.length} stref.</small>
           </div>`)}
         </div>
@@ -2483,7 +2487,7 @@ class HeatingSchedule extends LitElement {
           <label>Historia
             <select .value=${String(this.centralAnalysisDays)}
               @change=${(event) => { this.centralAnalysisDays = Number(event.target.value); this.refreshCentralHistory(); this.requestUpdate(); }}>
-              ${[1, 7, 14, 30].map((days) => html`<option value=${days} ?selected=${this.centralAnalysisDays === days}>Ostatnie ${days === 1 ? "24 godziny" : `${days} dni`}</option>`)}
+              ${[1, 7, 14, 30].map((days) => html`<option value=${days} ?selected=${this.centralAnalysisDays === days}>Ostatnie ${days === 1 ? t("24 godziny") : t("{{0}} dni", days)}</option>`)}
             </select>
           </label>
           <button ?disabled=${this.centralHistoryLoading || !this.config.time_zone || !zones.length}
@@ -2511,14 +2515,14 @@ class HeatingSchedule extends LitElement {
                 <td>${reading(row.mean)}</td><td>${reading(row.min)} / ${reading(row.max)}</td>
                 <td>${row.mode !== "schedule" ? difference(row.mean, baseline?.mean) : "—"}
                   / ${row.mode !== "schedule" ? difference(row.max, baseline?.max) : "—"}</td>
-                <td>${reading(row.outdoor)}</td><td>${finite(row.demand) ? `${row.demand.toFixed(1)}%` : "Nieznana"}</td>
+                <td>${reading(row.outdoor)}</td><td>${finite(row.demand) ? `${row.demand.toFixed(1)}%` : t("Nieznana")}</td>
                 <td>${coverage(row.temperatureDuration, row.duration)} / ${coverage(row.demandDuration, row.duration)} / ${coverage(row.outdoorDuration, row.duration)}</td>
               </tr>`)}</tbody>
             </table>
           </div>
           <details><summary>Dokładne okresy trybów</summary>
             <ul>${data.modes.map((period) => html`<li>${dateLabel(period.start)} – ${dateLabel(period.end)}:
-              ${MODES.find(([key]) => key === period.mode)?.[1] || "Nieznany"}</li>`)}</ul>
+              ${MODES().find(([key]) => key === period.mode)?.[1] || t("Nieznany")}</li>`)}</ul>
           </details>
         ` : ""}
         <small class="warning">Procenty zaworów i demand nie są mocą ani energią; suma może przekraczać 100% i obejmuje tylko skonfigurowane czujniki.
@@ -2536,17 +2540,17 @@ class HeatingSchedule extends LitElement {
     const mode = modeEntity?.state;
     const allZones = Object.keys(this.zones);
     const displayedZones = this.visibleZones;
-    const knownMode = MODES.some(([key]) => key === mode);
+    const knownMode = MODES().some(([key]) => key === mode);
     const outdoor = this.outdoorReading;
     const suggestion = this.outdoorSuggestion;
     return html`
       <ha-card class=${this.config.white_background === true ? "white-background" : ""}>
         <div class="card">
           <div class="central-header">
-            <h2>${this.config.title || "Ogrzewanie"}</h2>
+            <h2>${this.config.title || t("Ogrzewanie")}</h2>
             <button type="button" class="central-collapse-toggle"
-              aria-expanded=${String(!this.cardCollapsed)} aria-label=${`${this.cardCollapsed ? "Rozwiń" : "Zwiń"} ${this.config.title || "Ogrzewanie"}`}
-              title=${this.cardCollapsed ? "Rozwiń kartę" : "Zwiń kartę"}
+              aria-expanded=${String(!this.cardCollapsed)} aria-label=${`${this.cardCollapsed ? t("Rozwiń") : t("Zwiń")} ${this.config.title || t("Ogrzewanie")}`}
+              title=${this.cardCollapsed ? t("Rozwiń kartę") : t("Zwiń kartę")}
               @click=${() => this.toggleCard()}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${this.cardCollapsed ? "M 6 9 L 12 15 L 18 9" : "M 6 15 L 12 9 L 18 15"}></path></svg>
             </button>
@@ -2557,10 +2561,10 @@ class HeatingSchedule extends LitElement {
             <section class="editor central-settings" aria-label="Ustawienia centralne">
             <h3>Ustawienia centralne</h3>
             <small>Ustawienia są zapisywane w Heating Manager. Sugestie nie zmieniają trybu automatycznie.</small>
-            <small>${this.config.time_zone ? `Strefa czasowa harmonogramu: ${this.config.time_zone}.` : "Nie skonfigurowano strefy czasowej harmonogramu. Ustaw time_zone, aby oznaczyć dzisiaj i bieżący czas."}</small>
+            <small>${this.config.time_zone ? t("Strefa czasowa harmonogramu: {{0}}.", this.config.time_zone) : t("Nie skonfigurowano strefy czasowej harmonogramu. Ustaw time_zone, aby oznaczyć dzisiaj i bieżący czas.")}</small>
             <small>Cel jest obliczony i nie potwierdza wykonania komendy. Dane mogą być opóźnione.</small>
             <small class="warning">Kopię harmonogramu możesz pobrać w panelu Heating Manager.</small>
-            ${SUGGESTION_FIELDS.map(([key, label, thresholdLabel]) => html`
+            ${SUGGESTION_FIELDS().map(([key, label, thresholdLabel]) => html`
               ${this.thresholdDraft[key].enabled === null ? html`
                 <label>${label}
                   <select .value=${""} ?disabled=${this.busy}
@@ -2603,36 +2607,36 @@ class HeatingSchedule extends LitElement {
             </div>
           </div>
           ${["on", "off"].includes(this.helper?.state) &&
-            SUGGESTION_FIELDS.some(([key]) => !validSuggestion(this.helper?.attributes?.suggestionSettings?.[key])) ? html`
+            SUGGESTION_FIELDS().some(([key]) => !validSuggestion(this.helper?.attributes?.suggestionSettings?.[key])) ? html`
             <small class="warning" role="alert">Ustawienia sugestii są niepełne lub nieprawidłowe. Sprawdź ustawienia centralne.</small>` : ""}
           ${suggestion ? html`<div class="outdoor-warning" role="status">
-            <span>${suggestion === "warm" ? "Na zewnątrz jest ciepło. Czy wyłączyć ogrzewanie?" : "Na zewnątrz jest zimno. Czy włączyć harmonogram ogrzewania?"}</span>
+            <span>${suggestion === "warm" ? t("Na zewnątrz jest ciepło. Czy wyłączyć ogrzewanie?") : t("Na zewnątrz jest zimno. Czy włączyć harmonogram ogrzewania?")}</span>
             <button ?disabled=${this.busy} @click=${() => this.setMode(suggestion === "warm" ? "off" : "schedule")}>
-              ${suggestion === "warm" ? "Wyłącz ogrzewanie" : "Włącz harmonogram"}
+              ${suggestion === "warm" ? t("Wyłącz ogrzewanie") : t("Włącz harmonogram")}
             </button>
           </div>` : ""}
           <div class="row modes" role="group" aria-label="Tryb ogrzewania">
             <span>Tryb:</span>
-            ${MODES.map(([key, label]) => html`
+            ${MODES().map(([key, label]) => html`
               <button class="mode-button mode-icon ${mode === key ? "active" : ""}"
                 aria-label=${label} title=${label} aria-pressed=${String(mode === key)}
                 ?disabled=${this.busy || !modeEntity || ["unknown", "unavailable"].includes(mode)}
                 @click=${() => this.setMode(key)}>${modeIcon(key)}<span>${label}</span></button>`)}
-            ${!knownMode ? html`<span class="warning" role="status">${mode || "nieznany"}</span>` : ""}
+            ${!knownMode ? html`<span class="warning" role="status">${mode || t("nieznany")}</span>` : ""}
           </div>
           <label class="history-toggle"><input type="checkbox" ?checked=${this.showThermostatHistory}
             @change=${(event) => { this.showThermostatHistory = event.target.checked; this.requestUpdate(); }}>
             Pokaż też temperaturę termostatu na wykresach</label>
           <div class="day-selector" role="group" aria-label="Widok harmonogramu">
             <div class="weekday-buttons" role="group" aria-label="Dni tygodnia">
-            ${DAYS.map(([day, label], index) => html`<button
+            ${DAYS().map(([day, label], index) => html`<button
               class="${!this.weekView && this.selectedDay === day ? "active" : ""} ${this.currentTime?.day === day ? "today" : ""}"
-              aria-label="${label}${this.currentTime?.day === day ? " · dzisiaj" : ""}"
-              title="${label}${this.currentTime?.day === day ? " · dzisiaj" : ""}"
+              aria-label="${label}${this.currentTime?.day === day ? t(" · dzisiaj") : ""}"
+              title="${label}${this.currentTime?.day === day ? t(" · dzisiaj") : ""}"
               aria-current=${this.currentTime?.day === day ? "date" : "false"}
               aria-pressed=${String(!this.weekView && this.selectedDay === day)}
               ?disabled=${this.busy} @click=${() => this.selectDay(day)}>
-              ${DAY_SHORT_LABELS[index]}${this.currentTime?.day === day ? html`<span class="today-badge">dziś</span>` : ""}
+              ${DAY_SHORT_LABELS()[index]}${this.currentTime?.day === day ? html`<span class="today-badge">dziś</span>` : ""}
             </button>`)}
             </div>
             <button class="week-button ${this.weekView ? "active" : ""}" aria-pressed=${String(this.weekView)} aria-label="Tydzień" title="Tydzień"
@@ -2669,7 +2673,7 @@ class HeatingSchedule extends LitElement {
               </div>
                 <button type="button" class="zone-filter-reset"
                   ?disabled=${this.busy || (!!this.draft && this.allZonesVisible)}
-                  @click=${() => this.toggleAllZones()}>${this.allZonesVisible ? "Ukryj wszystkie" : "Pokaż wszystkie"}</button>
+                  @click=${() => this.toggleAllZones()}>${this.allZonesVisible ? t("Ukryj wszystkie") : t("Pokaż wszystkie")}</button>
               ${this.zoneFilterMode === "text" ? html`<label class="zone-search">
                 <span class="visually-hidden">Filtruj strefy</span>
                 <input type="search" .value=${this.zoneSearch} placeholder="np. biuro, salon"
@@ -2681,7 +2685,7 @@ class HeatingSchedule extends LitElement {
                   aria-pressed=${String(!this.hiddenZones.has(zone))}
                   ?disabled=${this.busy || this.draft?.zone === zone}
                   @click=${() => this.toggleZoneVisibility(zone)}>
-                  ${this.zones[zone]?.name || ROOM_LABELS[zone] || zone}
+                  ${this.zones[zone]?.name || ROOM_LABELS()[zone] || zone}
                 </button>`)}
               </div>`}
             </div>

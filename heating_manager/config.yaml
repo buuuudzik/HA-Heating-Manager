@@ -1,6 +1,6 @@
 name: Heating Manager
 url: https://github.com/buuuudzik/HA-Heating-Manager
-version: "0.1.9"
+version: "0.1.10"
 slug: heating_manager
 description: Harmonogram ogrzewania, kalibracja głowic i historia temperatur
 arch:

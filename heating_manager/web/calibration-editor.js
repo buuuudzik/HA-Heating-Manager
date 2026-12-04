@@ -1,10 +1,11 @@
+import {t, localized, diagnosticText} from './locale.js'
 const numbers = ['intervalMinutes','retryIntervalSeconds','maxAttempts','minOffset','maxOffset']
-const statuses = {
-  paused:'Proces wstrzymany',disabled:'Kalibracja wyłączona',waiting:'Oczekiwanie na odczyt',
-  invalid_data:'Brak poprawnych odczytów',cooldown:'Oczekiwanie na kolejną próbę',
-  out_of_range:'Korekta poza zakresem',unchanged:'Korekta zgodna',command_sent:'Wysłano korektę',
-  confirmed:'Korekta potwierdzona',error:'Błąd korekty',
-}
+const statuses = localized(() => ({
+  paused:t('Proces wstrzymany'),disabled:t('Kalibracja wyłączona'),waiting:t('Oczekiwanie na odczyt'),
+  invalid_data:t('Brak poprawnych odczytów'),cooldown:t('Oczekiwanie na kolejną próbę'),
+  out_of_range:t('Korekta poza zakresem'),unchanged:t('Korekta zgodna'),command_sent:t('Wysłano korektę'),
+  confirmed:t('Korekta potwierdzona'),error:t('Błąd korekty'),
+}))
 
 export function setupCalibrationEditor({get,request,update,entities}) {
   const settings = get('calibration-settings')
@@ -46,11 +47,11 @@ export function setupCalibrationEditor({get,request,update,entities}) {
       const [current] = await Promise.all([request('calibration'),entities.refresh(true)])
       snapshot = current
       const {calibration,zones,enabled} = snapshot
-      picker.replaceChildren(new Option('Nowa głowica',''),...calibration.zones.map(device =>
+      picker.replaceChildren(new Option(t('Nowa głowica'),''),...calibration.zones.map(device =>
         new Option(device.name,device.calibrationEntityId)))
       picker.value = selected
       if (!picker.value) selected = picker.value = ''
-      zonePicker.replaceChildren(new Option('Bez przypisania',''),...zones.map(zone => new Option(zone.name,zone.key)))
+      zonePicker.replaceChildren(new Option(t('Bez przypisania'),''),...zones.map(zone => new Option(zone.name,zone.key)))
       get('calibration-enabled').checked = enabled
       for (const key of numbers) settings.elements.namedItem(key).value = calibration.settings[key]
       fillDevice()
@@ -75,7 +76,7 @@ export function setupCalibrationEditor({get,request,update,entities}) {
         devices:calibration.zones,...changes,
       })
       selected = next
-      if (await load()) message('Zapisano konfigurację kalibracji.')
+      if (await load()) message(t('Zapisano konfigurację kalibracji.'))
     } catch (error) {
       message(error.message)
     } finally {
@@ -130,10 +131,10 @@ export function setupCalibrationEditor({get,request,update,entities}) {
     const lines = Object.values(state.calibration).map(device => {
       const zone = snapshot?.zones.find(zone => zone.key === device.zoneKey)
       const serviceError = state.serviceErrors[device.calibrationEntityId]
-      return [zone ? zone.name+' / '+device.name : device.name,statuses[device.status] ?? device.status,
-        serviceError ?? device.controlError ?? device.reason].filter(Boolean).join(' · ')
+      return [zone ? zone.name+' / '+device.name : device.name,statuses()[device.status] ?? device.status,
+        diagnosticText(serviceError ?? device.controlError ?? device.reason)].filter(Boolean).join(' · ')
     })
-    if (state.calibrationError) lines.unshift(state.calibrationError)
+    if (state.calibrationError) lines.unshift(diagnosticText(state.calibrationError))
     const signature = JSON.stringify(lines)
     if (signature !== lastLive) {
       const list = document.createElement('ul')

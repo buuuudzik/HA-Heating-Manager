@@ -1,4 +1,5 @@
-import {updateView} from './heating-manager.js'
+import {t, language, localized, panelLanguage, preference, setPreference, useLanguage, staticTranslations} from './locale.js'
+import {updateView, setCardLanguage} from './heating-manager.js'
 import {setupWidgets} from './widget-setup.js'
 import {entityFields} from './entity-fields.js'
 import {setupCalibrationEditor} from './calibration-editor.js'
@@ -19,13 +20,15 @@ const tags = {
   history:'heating-manager-temperature-history-view',
   diagnostics:'heating-manager-diagnostics-view',
 }
-const titles = {
-  schedule:'Sterowanie ogrzewaniem',history:'Historia temperatur',calibration:'Kalibracja głowic',
-  diagnostics:'Diagnostyka ogrzewania',widgets:'Widżety Home Assistant',settings:'Ustawienia ogrzewania',guide:'Przewodnik',
-}
-const modes = {off:'Wyłączone',schedule:'Harmonogram',vacation:'Wyjazd',cozy:'Komfort'}
+const titles = localized(() => ({
+  schedule:t('Sterowanie ogrzewaniem'),history:t('Historia temperatur'),calibration:t('Kalibracja głowic'),
+  diagnostics:t('Diagnostyka ogrzewania'),widgets:t('Widżety Home Assistant'),settings:t('Ustawienia ogrzewania'),guide:t('Przewodnik'),
+}))
+const modes = localized(() => ({off:t('Wyłączone'),schedule:t('Harmonogram'),vacation:t('Wyjazd'),cozy:t('Komfort')}))
 const get = id => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
+const renderStaticText = staticTranslations(document.body)
+let displayedLanguage
 let state, page = 'schedule', busy = false, connectionError, writes = 0, writeVersion = 0
 const views = new Map()
 const entities = entityFields({get,request,ids:['climate-entities','temperature-entities','valve-entities','calibration-entities']})
@@ -39,10 +42,10 @@ async function request(path,body,signal) {
   }
   const response = await fetch('./api/'+path,options)
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error(`Panel otrzymał nieprawidłową odpowiedź (HTTP ${response.status}).`)
+    throw new Error(t("Panel otrzymał nieprawidłową odpowiedź (HTTP {{0}}).", response.status))
   }
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error ?? `Błąd połączenia (HTTP ${response.status}).`)
+  if (!response.ok) throw new Error(t(result.error) ?? t("Błąd połączenia (HTTP {{0}}).", response.status))
   return result
 }
 
@@ -52,24 +55,37 @@ function notify(message) {
 }
 
 function render() {
+  const preferred = panelLanguage()
+  if (displayedLanguage !== preferred) {
+    displayedLanguage = preferred
+    useLanguage(preferred)
+    setCardLanguage(preferred)
+    document.documentElement.lang = language
+    get('language-choice').value = preference
+    renderStaticText()
+    entities.paint()
+    const newZone = get('zone-picker').options[0]
+    if (newZone?.value === '') newZone.textContent = t('Nowa strefa')
+  }
+
   const status = connectionError || (state && !state.connected) ? 'disconnected'
     : state?.connected ? 'connected' : 'loading'
-  const connection = connectionError ?? (!state ? 'Łączenie z aplikacją…'
-    : state.connected ? 'Połączono z Home Assistant'
-      : (state.error || 'Oczekiwanie na połączenie z Home Assistant…'))
+  const connection = connectionError ?? (!state ? t('Łączenie z aplikacją…')
+    : state.connected ? t('Połączono z Home Assistant')
+      : (t(state.error) || t('Oczekiwanie na połączenie z Home Assistant…')))
   get('connection-status').dataset.state = status
   get('connection-status').title = connection
   if (get('connection').textContent !== connection) get('connection').textContent = connection
   get('connection-icon').querySelector('use').setAttribute('href',
     status === 'connected' ? '#icon-connected' : status === 'loading' ? '#icon-clock' : '#icon-alert')
-  get('page-title').textContent = titles[page]
+  get('page-title').textContent = titles()[page]
   get('overview-status').hidden = !state
   if (state) {
-    get('overview-automation').textContent = state.automation.schedule ? 'Automatyka aktywna' : 'Automatyka wstrzymana'
+    get('overview-automation').textContent = state.automation.schedule ? t('Automatyka aktywna') : t('Automatyka wstrzymana')
     get('overview-automation').dataset.active = String(state.automation.schedule)
-    get('overview-mode').textContent = modes[state.mode] ?? state.mode
-    get('overview-zones').textContent = 'Strefy · '+state.zoneCount
-    get('overview-calibration').textContent = state.automation.calibration ? 'Kalibracja aktywna' : 'Kalibracja wstrzymana'
+    get('overview-mode').textContent = modes()[state.mode] ?? state.mode
+    get('overview-zones').textContent = t('Strefy · ')+state.zoneCount
+    get('overview-calibration').textContent = state.automation.calibration ? t('Kalibracja aktywna') : t('Kalibracja wstrzymana')
     get('overview-calibration').dataset.active = String(state.automation.calibration)
   }
   for (const button of nav) {
@@ -83,18 +99,18 @@ function render() {
   renderWidgets(page === 'widgets',state)
   const disabled = !state || busy || !!connectionError
   const active = []
-  if (state?.automation.schedule) active.push('sterowanie ogrzewaniem')
-  if (state?.automation.calibration) active.push('kalibracja głowic')
-  const lockReason = busy ? 'Trwa wykonywanie operacji.' : connectionError
-    ? 'Import wymaga połączenia z aplikacją Heating Manager.' : !state
-      ? 'Oczekiwanie na stan aplikacji Heating Manager.' : active.length
-        ? `Import jest wstrzymany. Aktywne: ${active.join(' i ')}. Wstrzymaj automatykę, aby wczytać kopię.` : ''
+  if (state?.automation.schedule) active.push(t('sterowanie ogrzewaniem'))
+  if (state?.automation.calibration) active.push(t('kalibracja głowic'))
+  const lockReason = busy ? t('Trwa wykonywanie operacji.') : connectionError
+    ? t('Import wymaga połączenia z aplikacją Heating Manager.') : !state
+      ? t('Oczekiwanie na stan aplikacji Heating Manager.') : active.length
+        ? t("Import jest wstrzymany. Aktywne: {{0}}. Wstrzymaj automatykę, aby wczytać kopię.", active.join(t(' i '))) : ''
   get('backup-lock').hidden = !lockReason
   get('backup-lock-reason').textContent = lockReason
   get('backup-pause').hidden = !active.length
   get('backup-pause').disabled = disabled
-  get('backup-pause').textContent = active.length === 2 ? 'Wstrzymaj obie automatyki'
-    : state?.automation.calibration ? 'Wstrzymaj kalibrację głowic' : 'Wstrzymaj sterowanie ogrzewaniem'
+  get('backup-pause').textContent = active.length === 2 ? t('Wstrzymaj obie automatyki')
+    : state?.automation.calibration ? t('Wstrzymaj kalibrację głowic') : t('Wstrzymaj sterowanie ogrzewaniem')
   get('backup').disabled = disabled
   get('import').disabled = disabled || active.length > 0
   get('backup-drop').dataset.disabled = String(get('import').disabled)
@@ -107,7 +123,7 @@ function render() {
   const view = views.get(page) ?? document.createElement(tags[page])
   views.set(page,view)
   updateView(view,state,{callApi:(method,path) => {
-    if (method !== 'GET' || !path.startsWith('history/period/')) throw new Error('Nieobsługiwane zapytanie.')
+    if (method !== 'GET' || !path.startsWith('history/period/')) throw new Error(t('Nieobsługiwane zapytanie.'))
     return request(path)
   }},update)
   if (!view.isConnected) get(page).append(view)
@@ -170,29 +186,33 @@ for (const button of document.querySelectorAll('[data-guide-target]')) {
     heading.focus({preventScroll:true})
   })
 }
+get('language-choice').addEventListener('change',event => {
+  setPreference(event.target.value)
+  render()
+})
 get('scheduleEnabled').addEventListener('change',event => {
-  void action('automation',{automation:{...state.automation,schedule:event.target.checked}},'Zapisano ustawienia sterowania.')
+  void action('automation',{automation:{...state.automation,schedule:event.target.checked}},t('Zapisano ustawienia sterowania.'))
 })
 get('backup-pause').addEventListener('click',() => {
-  void action('automation',{automation:{schedule:false,calibration:false}},'Automatyka wstrzymana. Możesz wczytać kopię.')
+  void action('automation',{automation:{schedule:false,calibration:false}},t('Automatyka wstrzymana. Możesz wczytać kopię.'))
 })
 get('import').addEventListener('click',() => get('file').click())
 async function restoreBackup(files) {
   if (get('import').disabled || !files.length) return
   if (files.length !== 1) {
-    notify('Wybierz jedną kopię konfiguracji.')
+    notify(t('Wybierz jedną kopię konfiguracji.'))
     return
   }
   const [file] = files
   try {
-    if (file.size > 1024*1024) throw new Error('Plik przekracza 1 MB.')
+    if (file.size > 1024*1024) throw new Error(t('Plik przekracza 1 MB.'))
     let config
     try {
       config = JSON.parse(await file.text())
     } catch {
-      throw new Error('Nie można odczytać kopii. Wybierz poprawny plik JSON.')
+      throw new Error(t('Nie można odczytać kopii. Wybierz poprawny plik JSON.'))
     }
-    if (!get('import').disabled) await action('import',{config},'Zaimportowano konfigurację.')
+    if (!get('import').disabled) await action('import',{config},t('Zaimportowano konfigurację.'))
   } catch (error) {
     notify(error.message)
   }
@@ -221,7 +241,7 @@ dropZone.addEventListener('drop',event => {
   void restoreBackup(Array.from(event.dataTransfer.files))
 })
 
-get('migrate').addEventListener('click',() => void action('migrate',{},'Zaimportowano harmonogram, ustawienia i tryb.'))
+get('migrate').addEventListener('click',() => void action('migrate',{},t('Zaimportowano harmonogram, ustawienia i tryb.')))
 get('backup').addEventListener('click',async () => {
   try {
     const config = await request('backup')
@@ -250,8 +270,8 @@ async function refreshState() {
   } catch (error) {
     if (!writes && startedAt === writeVersion) {
       connectionError = controller.signal.aborted
-        ? 'Heating Manager nie odpowiedział na czas. Ponawiam połączenie…'
-        : `Nie udało się połączyć z Heating Manager. ${error.message}`
+        ? t('Heating Manager nie odpowiedział na czas. Ponawiam połączenie…')
+        : t("Nie udało się połączyć z Heating Manager. {{0}}", error.message)
       render()
     }
   } finally {

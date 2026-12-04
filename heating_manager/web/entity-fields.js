@@ -1,16 +1,17 @@
-const stateLabels = {unavailable:'Niedostępna',unknown:'Nieznany',off:'Wyłączona',heat:'Tryb grzania',idle:'Oczekiwanie'}
+import {t, localized, language} from './locale.js'
+const stateLabels = localized(() => ({unavailable:t('Niedostępna'),unknown:t('Nieznany'),off:t('Wyłączona'),heat:t('Tryb grzania'),idle:t('Oczekiwanie')}))
 
 export function entityFields({get,request,ids}) {
   let catalog = new Map(), pending, lastLoad = 0
 
-  const reading = entity => entity.state === undefined ? 'Stan niedostępny'
-    : stateLabels[entity.state] ?? [entity.state,entity.unit].filter(Boolean).join(' ')
+  const reading = entity => entity.state === undefined ? t('Stan niedostępny')
+    : stateLabels()[entity.state] ?? [entity.state,entity.unit].filter(Boolean).join(' ')
 
   function description(entity) {
     const details = [entity.name,reading(entity)]
     if (entity.id.startsWith('climate.')) {
-      if (Number.isFinite(entity.currentTemperature)) details.push('odczyt '+[entity.currentTemperature,entity.temperatureUnit].filter(Boolean).join(' '))
-      if (Number.isFinite(entity.setpoint)) details.push('nastawa '+[entity.setpoint,entity.temperatureUnit].filter(Boolean).join(' '))
+      if (Number.isFinite(entity.currentTemperature)) details.push(t('odczyt ')+[entity.currentTemperature,entity.temperatureUnit].filter(Boolean).join(' '))
+      if (Number.isFinite(entity.setpoint)) details.push(t('nastawa ')+[entity.setpoint,entity.temperatureUnit].filter(Boolean).join(' '))
     }
     return details.join(' · ')
   }
@@ -19,7 +20,7 @@ export function entityFields({get,request,ids}) {
     const status = get(input.id+'-state')
     const entity = catalog.get(input.value.trim())
     status.textContent = entity ? description(entity)
-      : input.value.trim() ? 'Brak bieżącego odczytu tej encji.' : ''
+      : input.value.trim() ? t('Brak bieżącego odczytu tej encji.') : ''
     status.hidden = !status.textContent
   }
 
@@ -46,7 +47,7 @@ export function entityFields({get,request,ids}) {
     }
     for (const id of ids) {
       const [filter,score = () => 0] = lists[id]
-      const choices = [...catalog.values()].filter(filter).sort((a,b) => score(b)-score(a) || a.name.localeCompare(b.name,'pl'))
+      const choices = [...catalog.values()].filter(filter).sort((a,b) => score(b)-score(a) || a.name.localeCompare(b.name,language))
       const options = choices.map(entity => [entity.id,description(entity)])
       const list = get(id)
       const signature = JSON.stringify(options)

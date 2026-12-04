@@ -12,6 +12,8 @@ const home = '/homeassistant'
 const web = new Map([
   ['/', ['index.html','text/html']],
   ['/app.js',['app.js','application/javascript']],
+  ['/locale.js',['locale.js','application/javascript']],
+  ['/translations.js',['translations.js','application/javascript']],
   ['/calibration-editor.js',['calibration-editor.js','application/javascript']],
   ['/entity-fields.js',['entity-fields.js','application/javascript']],
   ['/zone-editor.js',['zone-editor.js','application/javascript']],

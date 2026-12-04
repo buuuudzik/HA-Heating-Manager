@@ -1,3 +1,4 @@
+import {t} from './locale.js'
 import {updateView} from './heating-manager.js'
 
 const tags = {
@@ -17,12 +18,12 @@ export function setupWidgets({get,request}) {
 
   const showFiles = ({state,resource}) => {
     get('widget-files-status').textContent = {
-      current:'Pliki kart i integracji są aktualne.',
-      outdated:'Pliki kart lub integracji wymagają aktualizacji.',
-      missing:'Pliki kart i integracji czekają na instalację.',
+      current:t('Pliki kart i integracji są aktualne.'),
+      outdated:t('Pliki kart lub integracji wymagają aktualizacji.'),
+      missing:t('Pliki kart i integracji czekają na instalację.'),
     }[state]
     install.querySelector('span').textContent = {
-      current:'Zainstaluj ponownie',outdated:'Zaktualizuj karty i integrację',missing:'Zainstaluj karty i integrację',
+      current:t('Zainstaluj ponownie'),outdated:t('Zaktualizuj karty i integrację'),missing:t('Zainstaluj karty i integrację'),
     }[state]
     get('widget-resource-yaml').textContent = '- url: '+resource+'\n  type: module'
   }
@@ -46,10 +47,10 @@ export function setupWidgets({get,request}) {
       const result = await request('cards/integration-config',write ? {} : undefined)
       get('widget-integration-yaml').textContent = result.entry
       get('widget-config-status').textContent = result.changed
-        ? 'Dopisano wpis z komentarzem. Uruchom ponownie Home Assistant.'
-        : result.configured ? 'Wpis jest już w configuration.yaml.'
-        : result.editable ? 'W configuration.yaml brakuje wpisu Heating Manager.'
-        : 'Zapis konfiguracji jest dostępny w dodatku Home Assistant.'
+        ? t('Dopisano wpis z komentarzem. Uruchom ponownie Home Assistant.')
+        : result.configured ? t('Wpis jest już w configuration.yaml.')
+        : result.editable ? t('W configuration.yaml brakuje wpisu Heating Manager.')
+        : t('Zapis konfiguracji jest dostępny w dodatku Home Assistant.')
       configure.disabled = result.configured || !result.editable
     } catch (error) {
       get('widget-config-status').textContent = error.message
@@ -69,14 +70,14 @@ export function setupWidgets({get,request}) {
       const notice = get('widget-copy-status')
       try {
         await navigator.clipboard.writeText(output.textContent)
-        notice.textContent = 'Skopiowano YAML.'
+        notice.textContent = t('Skopiowano YAML.')
       } catch {
         const selection = window.getSelection()
         const range = document.createRange()
         range.selectNodeContents(output)
         selection.removeAllRanges()
         selection.addRange(range)
-        notice.textContent = 'Zaznaczono YAML. Skopiuj go skrótem klawiaturowym.'
+        notice.textContent = t('Zaznaczono YAML. Skopiuj go skrótem klawiaturowym.')
       }
       button.after(notice)
       notice.hidden = false
@@ -97,9 +98,9 @@ export function setupWidgets({get,request}) {
       card = document.createElement(previewTag)
     }
     updateView(card,snapshot,{callApi:(method,path) => {
-      if (method !== 'GET' || !path.startsWith('history/period/')) throw new Error('Nieobsługiwane zapytanie.')
+      if (method !== 'GET' || !path.startsWith('history/period/')) throw new Error(t('Nieobsługiwane zapytanie.'))
       return request(path)
-    }},async () => {throw new Error('Zapis jest dostępny na karcie lub w zakładce Harmonogram.')},options)
+    }},async () => {throw new Error(t('Zapis jest dostępny na karcie lub w zakładce Harmonogram.'))},options)
     if (!card.isConnected) get('widget-preview-card').replaceChildren(card)
   }
 
@@ -107,7 +108,7 @@ export function setupWidgets({get,request}) {
   previewButton.addEventListener('click',() => {
     preview.hidden = !preview.hidden
     previewButton.setAttribute('aria-expanded',String(!preview.hidden))
-    previewButton.textContent = preview.hidden ? 'Pokaż podgląd' : 'Ukryj podgląd'
+    previewButton.textContent = preview.hidden ? t('Pokaż podgląd') : t('Ukryj podgląd')
     if (preview.hidden) card?.remove()
     else build()
   })

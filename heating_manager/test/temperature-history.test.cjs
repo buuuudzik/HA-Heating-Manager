@@ -6,18 +6,23 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../cards/temperature-history.js"), "utf8")
   .replace(/^import\s*\{[\s\S]*?\}\s*from\s*"[^"]+";\s*/, "")
+  .replace(/^import .* from '\.\.\/web\/locale\.js'$/m, "")
   .replace(/^export \{ .* \};$/m, "");
 const template = (strings, ...values) => ({ strings, values });
 const now = Date.parse("2026-11-17T11:00:00Z");
 let clock = now;
 const context = {
+  t: (source, ...values) => source.replace(/\{\{(\d+)\}\}/g, (_, index) => String(values[index])),
+  language: "pl",
+  localized: factory => factory,
+  localizedTemplate: tag => tag,
   LitElement: class {
     connectedCallback() { this.isConnected = true; }
     disconnectedCallback() { this.isConnected = false; }
     requestUpdate() {}
     updated() {}
   },
-  html: template, svg: template, css: template,
+  litHtml: template, litSvg: template, css: template,
   Date: class extends Date { static now() { return clock; } },
   ResizeObserver: class { observe() {} disconnect() { this.disconnected = true; } },
   window: { setInterval: () => 1, clearInterval() {} },
@@ -26,7 +31,7 @@ const context = {
 };
 vm.runInNewContext(`${source}\nglobalThis.exports = {
   TemperatureHistory, normalizeConfig, calendarDate, shiftDate, midnight, calendarRange,
-  reading, parseHistory, seriesPoints, valueAt, compactPoints, chartPath, zoneSources, sourceFor, METRICS,
+  reading, parseHistory, seriesPoints, valueAt, compactPoints, chartPath, zoneSources, sourceFor, METRICS: METRICS(),
 };`, context);
 const {
   TemperatureHistory, normalizeConfig, calendarDate, shiftDate, midnight, calendarRange,

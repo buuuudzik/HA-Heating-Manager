@@ -1,3 +1,4 @@
+import {t} from './locale.js'
 const slug = name => name.toLowerCase().replace(/ł/g,'l').normalize('NFD')
   .replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'') || 'strefa'
 
@@ -40,7 +41,7 @@ export function setupZoneEditor({get,request,update,entities}) {
       const [snapshot] = await Promise.all([request('configuration'),entities.refresh(true)])
       ;({config,revision} = snapshot)
       get('outdoor-entity').value = config.outdoorTemperature ?? ''
-      picker.replaceChildren(new Option('Nowa strefa',''),...config.zones.map(zone => new Option(zone.name,zone.key)))
+      picker.replaceChildren(new Option(t('Nowa strefa'),''),...config.zones.map(zone => new Option(zone.name,zone.key)))
       if (!config.zones.some(zone => zone.key === selected)) selected = ''
       picker.value = selected
       if (!preserveZone) fillZone()
@@ -71,7 +72,7 @@ export function setupZoneEditor({get,request,update,entities}) {
       })
       selected = key
       await load(!changes.zones)
-      message('zone-message','Zapisano konfigurację.')
+      message('zone-message',t('Zapisano konfigurację.'))
     } catch (error) {
       message('zone-message',error.message)
     } finally {
@@ -95,7 +96,7 @@ export function setupZoneEditor({get,request,update,entities}) {
     const values = Object.fromEntries([...new FormData(zoneForm)].map(([key,value]) => [key,value.trim()]))
     const old = config.zones.find(zone => zone.key === selected)
     const name = values.name
-    if (!name) return message('zone-message','Podaj nazwę strefy.')
+    if (!name) return message('zone-message',t('Podaj nazwę strefy.'))
     const used = new Set([...config.zones.map(zone => zone.key),...Object.keys(config.schedule ?? {})])
     const base = slug(name)
     let key = old?.key ?? base
@@ -116,16 +117,16 @@ export function setupZoneEditor({get,request,update,entities}) {
       helperKind = button.dataset.helper
       const percentage = helperKind === 'percentage'
       const outdoor = helperTarget.id === 'outdoor-entity'
-      const prefix = outdoor ? 'Na zewnątrz' : get('zone-name').value.trim() || 'Ogrzewanie'
-      get('helper-name').value = prefix+(percentage ? ' – odczyt zaworu' : ' – temperatura')
+      const prefix = outdoor ? t('Na zewnątrz') : get('zone-name').value.trim() || t('Ogrzewanie')
+      get('helper-name').value = prefix+(percentage ? t(' – odczyt zaworu') : t(' – temperatura'))
       const initial = get('helper-value')
       initial.value = percentage ? 0 : outdoor ? 10 : 20
       initial.min = percentage ? 0 : -60
       initial.max = 100
       initial.step = percentage ? 1 : 0.1
       get('helper-value-help').textContent = percentage
-        ? 'Początkowy odczyt zaworu od 0 do 100%, w pełnych punktach procentowych.'
-        : 'Początkowa temperatura od −60 do 100 °C. Możesz podać wartość z dokładnością do 0,1 °C.'
+        ? t('Początkowy odczyt zaworu od 0 do 100%, w pełnych punktach procentowych.')
+        : t('Początkowa temperatura od −60 do 100 °C. Możesz podać wartość z dokładnością do 0,1 °C.')
       message('helper-message')
       dialog.showModal()
     })
@@ -145,7 +146,7 @@ export function setupZoneEditor({get,request,update,entities}) {
       const created = await request('helper',{kind:helperKind,name:values.get('name'),value:Number(values.get('value'))})
       helperTarget.value = created.id
       entities.add(created)
-      message('zone-message','Utworzono pomocnik '+created.id+'. Zapisz formularz, aby użyć go w aplikacji.')
+      message('zone-message',t('Utworzono pomocnik ')+created.id+t('. Zapisz formularz, aby użyć go w aplikacji.'))
       dialog.close()
     } catch (error) {
       message('helper-message',error.message)

@@ -1,15 +1,21 @@
-import {LitElement,html,css} from 'lit'
+import {LitElement,html as litHtml,css} from 'lit'
+import {t, localized, language, localizedTemplate, resolveLanguage, homeAssistantLanguage, useLanguage, diagnosticText} from '../web/locale.js'
+
 import {HeatingSchedule} from './heating-schedule.js'
 import {TemperatureHistory} from './temperature-history.js'
 
-const labels = {
-  paused:'Wstrzymana', disabled:'Wyłączona', waiting:'Oczekiwanie na odczyt', invalid_data:'Brak danych', cooldown:'Oczekiwanie', out_of_range:'Poza zakresem',
-  unchanged:'Bez zmian', command_sent:'Wysłano korektę', confirmed:'Potwierdzono', error:'Błąd',
-  unavailable:'Niedostępna', changing:'Zmienia się', stale:'Bez zmian od dłuższego czasu',
-  sent:'Wysłano nastawę', awaiting_confirmation:'Oczekuje na potwierdzenie', in_sync:'Zgodna',
-  invalid_target:'Nieprawidłowa nastawa', turning_off:'Wyłączanie', off:'Wyłączona', turning_on:'Włączanie',
-  climate_unavailable:'Głowica niedostępna', deferred:'Odłożona',
-}
+export {useLanguage as setCardLanguage}
+
+const html = localizedTemplate(litHtml)
+
+const labels = localized(() => ({
+  paused:t('Wstrzymana'), disabled:t('Wyłączona'), waiting:t('Oczekiwanie na odczyt'), invalid_data:t('Brak danych'), cooldown:t('Oczekiwanie'), out_of_range:t('Poza zakresem'),
+  unchanged:t('Bez zmian'), command_sent:t('Wysłano korektę'), confirmed:t('Potwierdzono'), error:t('Błąd'),
+  unavailable:t('Niedostępna'), changing:t('Zmienia się'), stale:t('Bez zmian od dłuższego czasu'),
+  sent:t('Wysłano nastawę'), awaiting_confirmation:t('Oczekuje na potwierdzenie'), in_sync:t('Zgodna'),
+  invalid_target:t('Nieprawidłowa nastawa'), turning_off:t('Wyłączanie'), off:t('Wyłączona'), turning_on:t('Włączanie'),
+  climate_unavailable:t('Głowica niedostępna'), deferred:t('Odłożona'),
+}))
 
 function makeHelper(state) {
   return state?.heating ? {state:'on',revision:state.revision,attributes:state} : null
@@ -47,30 +53,30 @@ class HeatingDiagnostics extends LitElement {
   render() {
     const state = this.hass?.application.state
     if (!state) return html`<ha-card><section>Oczekiwanie na dane aplikacji.</section></ha-card>`
-    const number = value => Number.isFinite(value) ? Number(value.toFixed(2)).toLocaleString('pl') : '—'
+    const number = value => Number.isFinite(value) ? Number(value.toFixed(2)).toLocaleString(language) : '—'
     return html`<ha-card><section>
-      <h2>${this.config?.title || 'Diagnostyka ogrzewania'}</h2>
-      <p class="secondary">Harmonogram ${state.automation.schedule ? 'aktywny' : 'wstrzymany'} · Kalibracja ${state.automation.calibration ? 'aktywna' : 'wstrzymana'}</p>
-      ${state.error ? html`<p>${state.error}</p>` : ''}
-      ${state.diagnostics?.error ? html`<p>${state.diagnostics.error}</p>` : ''}
+      <h2>${this.config?.title || t('Diagnostyka ogrzewania')}</h2>
+      <p class="secondary">${t('Harmonogram')} ${state.automation.schedule ? t('aktywny') : t('wstrzymany')} · ${t('Kalibracja')} ${state.automation.calibration ? t('aktywna') : t('wstrzymana')}</p>
+      ${state.error ? html`<p>${t(state.error)}</p>` : ''}
+      ${state.diagnostics?.error ? html`<p>${diagnosticText(state.diagnostics.error)}</p>` : ''}
       <div class="table"><table>
         <thead><tr><th>Strefa</th><th>Nastawa</th><th>Decyzja</th></tr></thead>
         <tbody>${Object.entries(state.diagnostics?.zones ?? {}).map(([key,zone]) => html`
           <tr><th scope="row">${state.heating?.zones?.[key]?.name ?? key}</th><td>${number(zone.targetTemperature)}</td>
-            <td>${labels[zone.reason] ?? zone.reason}</td></tr>`)}</tbody>
+            <td>${labels()[zone.reason] ?? zone.reason}</td></tr>`)}</tbody>
       </table></div>
       <h3>Kalibracja głowic</h3>
-      ${state.calibrationError ? html`<p>${state.calibrationError}</p>` : ''}
+      ${state.calibrationError ? html`<p>${t(state.calibrationError)}</p>` : ''}
       <div class="table"><table>
         <thead><tr><th>Strefa</th><th>Pomieszczenie</th><th>Głowica</th><th>Korekta</th><th>Stan</th></tr></thead>
         <tbody>${Object.values(state.calibration).map(zone => html`
           <tr><th scope="row">${zone.name}</th><td>${number(zone.realTemp)}</td>
             <td>${number(zone.correctedTemp)}</td><td>${number(zone.offsetTemp)} → ${number(zone.desiredOffset)}</td>
-            <td>${labels[zone.status] ?? zone.status}
-              ${zone.temperatureStatus ? html`<div>${labels[zone.temperatureStatus]} ${zone.temperatureStalePeriods?.join(', ')}</div>` : ''}
-              ${zone.controlError || zone.reason || ''}</td></tr>`)}</tbody>
+            <td>${labels()[zone.status] ?? zone.status}
+              ${zone.temperatureStatus ? html`<div>${labels()[zone.temperatureStatus]} ${zone.temperatureStalePeriods?.join(', ')}</div>` : ''}
+              ${diagnosticText(zone.controlError || zone.reason || '')}</td></tr>`)}</tbody>
       </table></div>
-      ${Object.entries(state.serviceErrors).map(([id,error]) => html`<p>${id} · ${error}</p>`)}
+      ${Object.entries(state.serviceErrors).map(([id,error]) => html`<p>${id} · ${t(error)}</p>`)}
       <details><summary>Dane aplikacji</summary><pre>${JSON.stringify({
         heating:state.heating,diagnostics:state.diagnostics,calibration:state.calibration,
       },null,2)}</pre></details>
@@ -133,12 +139,13 @@ function register(name, title, View) {
     constructor() {super();this.generation = 0}
     renderState() {
       if (!this.config || !this.managerHass) return
+      useLanguage(resolveLanguage('auto',homeAssistantLanguage(this.managerHass)))
       if (!this.state) {
         this.view = null
         const status = document.createElement('ha-card')
         const message = document.createElement('p')
         message.style.padding = '0 16px'
-        message.textContent = this.failure ?? 'Oczekiwanie na Heating Manager…'
+        message.textContent = t(this.failure) ?? t('Oczekiwanie na Heating Manager…')
         status.append(message)
         this.replaceChildren(status)
         return
@@ -148,13 +155,20 @@ function register(name, title, View) {
         this.replaceChildren(this.view)
       }
       updateView(this.view,this.state,this.managerHass,(operation,body) =>
-        this.managerHass.callWS({type:'heating_manager/update',operation,body}),this.config)
+        this.managerHass.callWS({type:'heating_manager/update',operation,body}).catch(error => {
+          throw new Error(t(error.message))
+        }),this.config)
     }
   }
 
   customElements.define(name,DashboardCard)
   window.customCards = window.customCards || []
-  window.customCards.push({type:name,name:title})
+  window.customCards.push({type:name,get name() {
+    const hass = document.querySelector('home-assistant')?.hass
+    const previous = language
+    useLanguage(homeAssistantLanguage(hass))
+    try {return t(title)} finally {useLanguage(previous)}
+  }})
 }
 register('heating-manager-schedule','Heating Manager · Harmonogram',HeatingSchedule)
 register('heating-manager-history','Heating Manager · Historia temperatur',TemperatureHistory)

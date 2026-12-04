@@ -2,38 +2,59 @@
 
 [![Add Heating Manager repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Heating-Manager)
 
-Heating Manager combines room-by-room heating schedules, radiator valve calibration, and temperature history in a Home Assistant app. The panel and cards currently use Polish labels.
+Heating Manager combines room-by-room heating schedules, radiator valve calibration, and temperature history in a Home Assistant app. The panel and dashboard cards support English and Polish. The panel follows your Home Assistant language by default and uses English when the profile language is unavailable or unsupported. Use **Settings → Interface language** to override it for the panel.
 
 - Set weekly temperatures in 15-minute slots, group and copy days, and apply templates. Switch between Off, Schedule, Vacation, and Comfort. Configure suggestions based on outdoor temperature.
 - Compare planned temperatures, thermostat setpoints, room measurements, outdoor temperature, and valve positions or heating demand. The schedule view includes zone comparisons, forecasts, and historical statistics by heating mode.
 - Browse daily or weekly room, setpoint, and thermostat temperature history. Home Assistant Recorder supplies measurement history. The app logs mode changes from its first run.
 - Calibrate supported thermostats against room sensors. View calibration corrections, retries, confirmation, and stale thermostat readings in the diagnostics card.
 
+![Heating Manager schedule with thermostat setpoints and a room temperature chart](screenshots/en/schedule.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**Temperature history**
+
+![Three rooms compared with room temperature, thermostat readings, and setpoints](screenshots/en/temperature-history.png)
+
+**Diagnostics and calibration**
+
+![Heating targets, thermostat decisions, and per-radiator calibration offsets](screenshots/en/calibration-diagnostics.png)
+
+**Settings and backups**
+
+![Heating automation controls, interface language selection, and the backup drop area](screenshots/en/settings.png)
+
+</details>
+
+Screenshots use simulated thermostat and sensor data.
+
 ## Install
 
 1. Use the button above, then install **Heating Manager** from the app store on a Supervisor-managed Home Assistant installation.
-2. Start the app and open its web UI. Under **Konfiguracja → Strefy i encje**, add a zone and choose its thermostat and readings from Home Assistant's suggestions. You can also import a version 1 configuration by dropping [the example](examples/basic.json) or your own backup onto the backup area.
-3. For an existing Node-RED installation, import your room configuration first. Set `migration.modeEntity` and `migration.scheduleEntity` to the existing helpers, then select **Importuj z encji Node-RED** to copy the active mode, schedule, and zone and suggestion settings. Do this while the source attributes are still available.
-4. Review the schedule and entity readings. Stop the old Node-RED scheduling and calibration flows before enabling the equivalent controls in **Konfiguracja** and **Kalibracja**.
+2. Start the app and open its web UI. Under **Settings → Zones and entities**, add a zone and choose its thermostat and readings from Home Assistant's suggestions. You can also import a version 1 configuration by dropping [the example](examples/basic.json) or your own backup onto the backup area.
+3. For an existing Node-RED installation, import your room configuration first. Set `migration.modeEntity` and `migration.scheduleEntity` to the existing helpers, then select **Import from Node-RED entities** to copy the active mode, schedule, and zone and suggestion settings. Do this while the source attributes are still available.
+4. Review the schedule and entity readings. Stop the old Node-RED scheduling and calibration flows before enabling the equivalent controls in **Settings** and **Calibration**.
 
-Use the **Przewodnik** button in the app header for worked examples, an explanation of the charts and heating modes, and troubleshooting steps.
+Use the **Guide (?)** button in the app header for worked examples, an explanation of the charts and heating modes, and troubleshooting steps.
 
 ## Zones and entities
 
-Open **Konfiguracja → Strefy i encje** to set the outdoor sensor and edit zone names, thermostats, room temperatures, and valve readings. Start typing an entity ID to see suggestions with friendly names, current states and units. To add a manually controlled reading, choose **Utwórz pomocnik**, enter a name and initial value, and save the zone or outdoor sensor. Home Assistant creates a persistent numeric helper. A physical thermostat comes from the device integration. Edit the active schedule, temperature presets, and day grouping under **Harmonogram**.
+Open **Settings → Zones and entities** to set the outdoor sensor and edit zone names, thermostats, room temperatures, and valve readings. Start typing an entity ID to see suggestions with friendly names, current states and units. To add a manually controlled reading, choose **Create helper**, enter a name and initial value, and save the zone or outdoor sensor. Home Assistant creates a persistent numeric helper. A physical thermostat comes from the device integration. Edit the active schedule, temperature presets, and day grouping under **Schedule**.
 
 ## Calibration
 
-Open **Kalibracja** to configure each thermostat independently. Select its climate entity, room reference sensor, and numeric correction entity provided by the device integration. Multiple thermostats can share a zone and reference sensor. You can leave a thermostat out of the list or disable only its entry. The calibration worker runs in a separate process with its own event handling, retry state, and global switch. Existing calibration entries from a previous app version or backup stay enabled unless they were explicitly disabled.
+Open **Calibration** to configure each thermostat independently. Select its climate entity, room reference sensor, and numeric correction entity provided by the device integration. Multiple thermostats can share a zone and reference sensor. You can leave a thermostat out of the list or disable only its entry. The calibration worker runs in a separate process with its own event handling, retry state, and global switch. Existing calibration entries from a previous app version or backup stay enabled unless they were explicitly disabled.
 
 ## Dashboard cards
 
-Open **Widżety** in the app panel.
+Open **Widgets** in the app panel.
 
-1. Select **Zainstaluj karty i integrację** to copy the dashboard bundle and the custom integration to Home Assistant.
-2. Select **Dopisz do configuration.yaml** to add the commented `heating_manager:` entry. Restart Home Assistant to load the integration. The panel also provides the YAML for manual copying.
-3. Add the resource URL shown in **Dodaj zasób pulpitu** as a JavaScript module in the dashboard settings. After updates, replace the previous URL with the displayed one.
-4. Choose a card in **Skonfiguruj kartę**, preview it with your live data, and copy the generated YAML into a manual dashboard card.
+1. Select **Install widgets and integration** to copy the dashboard bundle and the custom integration to Home Assistant.
+2. Select **Add to configuration.yaml** to add the commented `heating_manager:` entry. Restart Home Assistant to load the integration. The panel also provides the YAML for manual copying.
+3. Add the resource URL shown in **Add the dashboard resource** as a JavaScript module in the dashboard settings. After updates, replace the previous URL with the displayed one.
+4. Choose a card in **Configure a card**, preview it with your live data, and copy the generated YAML into a manual dashboard card.
 
 | Type | View |
 | --- | --- |
@@ -45,7 +66,7 @@ Cards use an administrator-authenticated Home Assistant WebSocket subscription. 
 
 ## Backups and configuration
 
-Choose **Pobierz kopię konfiguracji** to export the room and calibration configuration, current mode, schedules, templates, and suggestion settings. Import the JSON on another installation and enable the desired automation controls after checking the entity IDs. Imports start with both controls disabled. Home Assistant Supervisor backups can also preserve the app's runtime data, including its mode history and calibration tracking.
+Choose **Download configuration backup** to export the room and calibration configuration, current mode, schedules, templates, and suggestion settings. Import the JSON on another installation and enable the desired automation controls after checking the entity IDs. Imports start with both controls disabled. Home Assistant Supervisor backups can also preserve the app's runtime data, including its mode history and calibration tracking.
 
 The app persists changes under `/data`. The app and dashboard cards read and edit schedules through Heating Manager. Home Assistant entities supply measurements and receive device commands.
 

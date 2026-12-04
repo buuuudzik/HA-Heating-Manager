@@ -6,11 +6,16 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../cards/heating-schedule.js"), "utf8")
   .replace(/^import\s*\{[\s\S]*?\}\s*from\s*"[^"]+";\s*/, "")
+  .replace(/^import .* from '\.\.\/web\/locale\.js'$/m, "")
   .replace(/^export \{ .* \};$/m, "");
 const context = {
+  t: (source, ...values) => source.replace(/\{\{(\d+)\}\}/g, (_, index) => String(values[index])),
+  language: "pl",
+  localized: factory => factory,
+  localizedTemplate: tag => tag,
   LitElement: class { requestUpdate() {} },
-  html: (strings, ...values) => ({ strings, values }),
-  svg: (strings, ...values) => ({ strings, values }),
+  litHtml: (strings, ...values) => ({ strings, values }),
+  litSvg: (strings, ...values) => ({ strings, values }),
   css: (strings) => strings,
   customElements: { define() {} },
   window: {},

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -184,6 +184,14 @@
           <div class="control-block">
             <label class="check"><input id="scheduleEnabled" type="checkbox" disabled> Steruj ogrzewaniem</label>
             <small>Włącz wysyłanie nastaw z harmonogramu do głowic. Kalibracja ma własny przełącznik w zakładce Kalibracja.</small>
+          </div>
+          <div class="field language-field">
+            <label for="language-choice">Język interfejsu</label>
+            <select id="language-choice">
+              <option value="auto">Jak w Home Assistant</option>
+              <option value="en">English</option>
+              <option value="pl">Polski</option>
+            </select>
           </div>
         </section>
         <section class="panel settings-backup">

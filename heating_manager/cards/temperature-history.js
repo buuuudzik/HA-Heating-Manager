@@ -1,9 +1,13 @@
 import {
   LitElement,
-  html,
+  html as litHtml,
   css,
-  svg,
+  svg as litSvg,
 } from "lit";
+import {t, localized, language, localizedTemplate} from '../web/locale.js'
+
+const html = localizedTemplate(litHtml)
+const svg = localizedTemplate(litSvg)
 
 function icon(path) {
   return svg`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -13,21 +17,21 @@ function icon(path) {
 
 const CARD_VERSION = "1.0.3";
 const REFRESH_INTERVAL = 300000;
-const METRICS = [
-  { key: "room", label: "Temp. aktualna", short: "Pomieszczenie", dash: "", width: 1.25, attribute: null },
-  { key: "target", label: "Temp. zadana", short: "Zadana", dash: "6 4", width: 1, attribute: "temperature" },
-  { key: "regulator", label: "Temp. regulatora", short: "Regulator", dash: "0.1 4", width: 1.25, attribute: "current_temperature" },
-];
+const METRICS = localized(() => ([
+  { key: "room", label: t("Temp. aktualna"), short: t("Pomieszczenie"), dash: "", width: 1.25, attribute: null },
+  { key: "target", label: t("Temp. zadana"), short: t("Zadana"), dash: "6 4", width: 1, attribute: "temperature" },
+  { key: "regulator", label: t("Temp. regulatora"), short: t("Regulator"), dash: "0.1 4", width: 1.25, attribute: "current_temperature" },
+]));
 const COLORS = ["#d06a38", "#258e99", "#8564cc", "#c54d86", "#56934c", "#b48723", "#4d7fcd", "#aa6052"];
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 
 function normalizeConfig(config) {
-  if (!object(config)) throw new Error("Podaj konfigurację karty temperature-history.");
-  if (config.title !== undefined && typeof config.title !== "string") throw new Error("title musi być tekstem.");
+  if (!object(config)) throw new Error(t("Podaj konfigurację karty temperature-history."));
+  if (config.title !== undefined && typeof config.title !== "string") throw new Error(t("title musi być tekstem."));
   if (config.time_zone !== undefined) {
-    if (typeof config.time_zone !== "string" || !config.time_zone.trim()) throw new Error("Podaj strefę czasową IANA.");
-    new Intl.DateTimeFormat("pl-PL", { timeZone: config.time_zone }).format();
+    if (typeof config.time_zone !== "string" || !config.time_zone.trim()) throw new Error(t("Podaj strefę czasową IANA."));
+    new Intl.DateTimeFormat(language, { timeZone: config.time_zone }).format();
   }
   return { ...config };
 }
@@ -60,7 +64,7 @@ function midnight(date, timeZone) {
     if (actual === target) return time;
     time += target - actual;
   }
-  throw new Error("Nie można wyznaczyć początku dnia w wybranej strefie czasowej.");
+  throw new Error(t("Nie można wyznaczyć początku dnia w wybranej strefie czasowej."));
 }
 
 function calendarRange(date, view, timeZone) {
@@ -90,7 +94,7 @@ function reading(state, metric, fallbackUnit) {
 }
 
 function zoneSources(zones) {
-  return [...new Set(zones.flatMap((zone) => METRICS.map((metric) => sourceFor(zone, metric))).filter(Boolean))].sort();
+  return [...new Set(zones.flatMap((zone) => METRICS().map((metric) => sourceFor(zone, metric))).filter(Boolean))].sort();
 }
 
 function sourceFor(zone, metric) {
@@ -101,14 +105,14 @@ function sourceFor(zone, metric) {
 
 function parseHistory(groups, ids) {
   if (!Array.isArray(groups) || groups.some((group) => !Array.isArray(group))) {
-    throw new Error("Nieprawidłowa odpowiedź historii HA.");
+    throw new Error(t("Nieprawidłowa odpowiedź historii HA."));
   }
   const result = Object.fromEntries(ids.map((id) => [id, []]));
   for (const group of groups) {
     for (const state of group) {
       if (!object(state) || typeof state.entity_id !== "string" || !Object.hasOwn(result, state.entity_id)) continue;
       const time = Date.parse(state.last_updated || state.last_changed);
-      if (!Number.isFinite(time)) throw new Error(`Historia ${state.entity_id} zawiera nieprawidłowy czas odczytu.`);
+      if (!Number.isFinite(time)) throw new Error(t("Historia {{0}} zawiera nieprawidłowy czas odczytu.", state.entity_id));
       result[state.entity_id].push({ time, state });
     }
   }
@@ -192,7 +196,7 @@ function zoneColor(index) {
   return COLORS[index] || `hsl(${Math.round(index * 137.508) % 360}, 56%, 48%)`;
 }
 
-const displayValue = (value) => finite(value) ? `${value.toLocaleString("pl-PL", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}°` : "—";
+const displayValue = (value) => finite(value) ? `${value.toLocaleString(language, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}°` : "—";
 
 class TemperatureHistory extends LitElement {
   static get properties() {
@@ -253,17 +257,17 @@ class TemperatureHistory extends LitElement {
 
   get timeZone() {
     const zone = this.config?.time_zone || this.hass?.config?.time_zone;
-    if (typeof zone !== "string" || !zone) throw new Error("Brak strefy czasowej HA. Podaj time_zone w konfiguracji.");
-    new Intl.DateTimeFormat("pl-PL", { timeZone: zone }).format();
+    if (typeof zone !== "string" || !zone) throw new Error(t("Brak strefy czasowej HA. Podaj time_zone w konfiguracji."));
+    new Intl.DateTimeFormat(language, { timeZone: zone }).format();
     return zone;
   }
 
   get zones() {
     const helper = this.hass?.application?.helper;
-    if (!helper || !["on", "off"].includes(helper.state)) throw new Error("Stan aplikacji Heating Manager jest niedostępny.");
+    if (!helper || !["on", "off"].includes(helper.state)) throw new Error(t("Stan aplikacji Heating Manager jest niedostępny."));
     const zones = helper.attributes?.heating?.zones;
-    if (!object(zones)) throw new Error("Brak stref w stanie Heating Manager.");
-    if (Object.values(zones).some((zone) => !object(zone))) throw new Error("Nieprawidłowa definicja strefy w heating.zones.");
+    if (!object(zones)) throw new Error(t("Brak stref w stanie Heating Manager."));
+    if (Object.values(zones).some((zone) => !object(zone))) throw new Error(t("Nieprawidłowa definicja strefy w heating.zones."));
     return Object.entries(zones).map(([id, zone]) => ({
       ...zone, id, name: typeof zone.name === "string" && zone.name.trim() ? zone.name : id,
     }));
@@ -309,7 +313,7 @@ class TemperatureHistory extends LitElement {
     if (this.loading || (!force && Date.now() < this._nextRefresh)) return;
     if (!ids.length) {
       this.history = null;
-      this.error = "Brak poprawnych encji temperatureSensor / climate w strefach.";
+      this.error = t("Brak poprawnych encji temperatureSensor / climate w strefach.");
       return;
     }
     const request = ++this._request;
@@ -328,7 +332,7 @@ class TemperatureHistory extends LitElement {
     } catch (error) {
       if (request !== this._request) return;
       this.history = null;
-      this.error = `Nie udało się pobrać historii: ${error.message || String(error)}`;
+      this.error = t("Nie udało się pobrać historii: {{0}}", error.message || String(error));
     } finally {
       if (request === this._request) this.loading = false;
     }
@@ -392,7 +396,7 @@ class TemperatureHistory extends LitElement {
     const key = JSON.stringify([sourceKey, zones.map((zone) => [zone.id, zone.name])]);
     if (this._seriesCache?.key !== key || this._seriesCache?.history !== history) {
       const end = history?.end ?? Math.min(range.end - 1, Date.now());
-      const lines = zones.flatMap((zone, index) => METRICS.map((metric) => {
+      const lines = zones.flatMap((zone, index) => METRICS().map((metric) => {
         const entity = sourceFor(zone, metric);
         const points = history ? seriesPoints(history.byId[entity] || [], metric, this.fallbackUnit, range.start, end) : [];
         return { zone, metric, entity, points, color: zoneColor(index) };
@@ -408,7 +412,7 @@ class TemperatureHistory extends LitElement {
   }
 
   formatTime(time, options = {}) {
-    return new Intl.DateTimeFormat("pl-PL", { timeZone: this.timeZone, ...options }).format(new Date(time));
+    return new Intl.DateTimeFormat(language, { timeZone: this.timeZone, ...options }).format(new Date(time));
   }
 
   pickTime(event, range) {
@@ -458,7 +462,7 @@ class TemperatureHistory extends LitElement {
           ${Array.from({ length: 5 }, (_, index) => {
             const value = min + (max - min) * index / 4;
             return svg`<g><line class="grid" x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}"/>
-              <text class="axis" x="${left - 7}" y="${y(value) + 4}" text-anchor="end">${value.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}°</text></g>`;
+              <text class="axis" x="${left - 7}" y="${y(value) + 4}" text-anchor="end">${value.toLocaleString(language, { maximumFractionDigits: 1 })}°</text></g>`;
           })}
           ${ticks.map(({ time, label }, index) => svg`<g>
             <line class="vertical-grid" x1="${x(time)}" x2="${x(time)}" y1="${top}" y2="${bottom}"/>
@@ -475,15 +479,15 @@ class TemperatureHistory extends LitElement {
               return value === null ? "" : svg`<circle cx="${x(inspection)}" cy="${y(value)}" r="2.4" fill="${line.color}" class="sample-dot"/>`;
             })}` : ""}
         </svg>`}
-        ${!hasData ? html`<div class="chart-empty">${this.loading ? "Pobieranie historii…" :
-          this.error ? "Historia niedostępna" : !series.length ? "Wybierz strefy i wartości poniżej" : "Brak odczytów w tym okresie"}</div>` : ""}
+        ${!hasData ? html`<div class="chart-empty">${this.loading ? t("Pobieranie historii…") :
+          this.error ? t("Historia niedostępna") : !series.length ? t("Wybierz strefy i wartości poniżej") : t("Brak odczytów w tym okresie")}</div>` : ""}
       </div>
       <div class="inspection">
         <span>${this.cursor !== null ? this.formatTime(this.cursor, {
           day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset",
-        }) : range.end > Date.now() ? "Teraz · bieżące stany HA" : "Koniec wybranego okresu"}</span>
+        }) : range.end > Date.now() ? t("Teraz · bieżące stany HA") : t("Koniec wybranego okresu")}</span>
         <button class="text-button" ?disabled="${this.cursor === null}" @click="${() => { this.cursor = null; }}">
-          ${range.end > Date.now() ? "Na żywo" : "Ostatni odczyt"}
+          ${range.end > Date.now() ? t("Na żywo") : t("Ostatni odczyt")}
         </button>
       </div>
       <input class="timeline" type="range" min="${range.start}" max="${end}" step="${this.view === "week" ? 900000 : 60000}"
@@ -497,12 +501,12 @@ class TemperatureHistory extends LitElement {
   renderHeader() {
     return html`
       <header><div class="heading"><span class="eyebrow">OGRZEWANIE · HISTORIA</span>
-        <h2>${this.config.title || "Temperatury stref"}</h2></div>
+        <h2>${this.config.title || t("Temperatury stref")}</h2></div>
         <div class="header-actions">
           ${!this.collapsed ? html`<button class="icon-button" aria-label="Odśwież historię" title="Odśwież historię"
             ?disabled="${this.loading}" @click="${() => this.refreshHistory(true)}">${icon("M20 11a8 8 0 1 0-2 6 M20 4v7h-7")}</button>` : ""}
-          <button class="icon-button" aria-label="${this.collapsed ? "Rozwiń widget" : "Zwiń widget"}"
-            title="${this.collapsed ? "Rozwiń widget" : "Zwiń widget"}" aria-expanded="${String(!this.collapsed)}"
+          <button class="icon-button" aria-label="${this.collapsed ? t("Rozwiń widget") : t("Zwiń widget")}"
+            title="${this.collapsed ? t("Rozwiń widget") : t("Zwiń widget")}" aria-expanded="${String(!this.collapsed)}"
             aria-controls="temperature-content" @click="${this.toggleCollapsed}">
             ${icon(this.collapsed ? "m6 9 6 6 6-6" : "m6 15 6-6 6 6")}
           </button>
@@ -527,7 +531,7 @@ class TemperatureHistory extends LitElement {
     const dateLabel = this.view === "week"
       ? `${this.formatTime(range.start, { day: "numeric", month: "short" })} – ${this.formatTime(midnight(shiftDate(range.next, -1), this.timeZone), { day: "numeric", month: "short", year: "numeric" })}`
       : this.formatTime(range.start, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const metrics = METRICS.filter((metric) => !this.hiddenMetrics.has(metric.key));
+    const metrics = METRICS().filter((metric) => !this.hiddenMetrics.has(metric.key));
     return html`
       <ha-card aria-busy="${this.loading}">
         <div class="content">
@@ -538,11 +542,11 @@ class TemperatureHistory extends LitElement {
               <button aria-pressed="${this.view === "day"}" @click="${() => this.setView("day")}">Dzień</button>
               <button aria-pressed="${this.view === "week"}" @click="${() => this.setView("week")}">Tydzień</button>
             </div>
-            <button class="today" @click="${this.today}">${this.view === "week" ? "Ten tydzień" : "Dzisiaj"}</button>
+            <button class="today" @click="${this.today}">${this.view === "week" ? t("Ten tydzień") : t("Dzisiaj")}</button>
             <div class="arrows">
-              <button class="icon-button" aria-label="${this.view === "week" ? "Poprzedni tydzień" : "Poprzedni dzień"}"
+              <button class="icon-button" aria-label="${this.view === "week" ? t("Poprzedni tydzień") : t("Poprzedni dzień")}"
                 @click="${() => this.navigate(-1)}">${icon("m15 6-6 6 6 6")}</button>
-              <button class="icon-button" aria-label="${this.view === "week" ? "Następny tydzień" : "Następny dzień"}"
+              <button class="icon-button" aria-label="${this.view === "week" ? t("Następny tydzień") : t("Następny dzień")}"
                 ?disabled="${next.start > Date.now()}" @click="${() => this.navigate(1)}">${icon("m9 6 6 6-6 6")}</button>
             </div>
           </div>
@@ -553,7 +557,7 @@ class TemperatureHistory extends LitElement {
           <div class="filters">
             <div class="filter-label"><span>STREFY</span><button class="text-button"
               ?disabled="${!zones.length}" @click="${this.toggleAllZones}">
-              ${this.allZonesVisible ? "Ukryj wszystkie" : "Pokaż wszystkie"}</button></div>
+              ${this.allZonesVisible ? t("Ukryj wszystkie") : t("Pokaż wszystkie")}</button></div>
             <div class="chips" role="group" aria-label="Widoczne strefy">
               ${zones.map((zone) => html`<button class="zone-chip" style="--zone-color:${this.colorFor(zone.id)}"
                 aria-pressed="${!this.hiddenZones.has(zone.id)}" @click="${() => this.toggleZone(zone.id)}">
@@ -562,7 +566,7 @@ class TemperatureHistory extends LitElement {
             ${!zones.length ? html`<p class="notice">Brak stref w kontekście ogrzewania.</p>` : ""}
             <div class="filter-label"><span>WARTOŚCI</span><span class="unit">°C</span></div>
             <div class="chips metric-chips" role="group" aria-label="Widoczne wartości">
-              ${METRICS.map((metric) => html`<button aria-pressed="${!this.hiddenMetrics.has(metric.key)}"
+              ${METRICS().map((metric) => html`<button aria-pressed="${!this.hiddenMetrics.has(metric.key)}"
                 @click="${() => this.toggleMetric(metric.key)}">
                 ${svg`<svg viewBox="0 0 24 6" aria-hidden="true"><path d="M1 3H23" stroke="currentColor"
                   stroke-width="${metric.width}" stroke-dasharray="${metric.dash}" stroke-linecap="round"/></svg>`}
@@ -580,7 +584,7 @@ class TemperatureHistory extends LitElement {
                   const line = series.find((item) => item.zone.id === zone.id && item.metric.key === metric.key);
                   const value = live ? reading(this.hass.states[entity], metric, this.fallbackUnit) :
                     valueAt(line?.points || [], this.cursor ?? this.history?.end ?? range.end - 1);
-                  return html`<td title="${entity || "Brak skonfigurowanej encji"}">${displayValue(value)}</td>`;
+                  return html`<td title="${entity || t("Brak skonfigurowanej encji")}">${displayValue(value)}</td>`;
                 })}
               </tr>`)}</tbody>
           </table></div>` : ""}

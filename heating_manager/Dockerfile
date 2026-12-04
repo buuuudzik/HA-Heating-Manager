@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY core ./core
 COPY cards ./cards
+COPY web/locale.js web/translations.js ./web/
 RUN npm run build
 
 FROM node:24-alpine
