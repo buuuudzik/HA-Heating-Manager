@@ -95,3 +95,13 @@ button:not(:disabled) .icon {color:var(--primary-color)}
 #calibration-settings label,#calibration-device label {padding:0}
 #calibration-device .actions {margin-bottom:0}
 .entity-state {color:var(--primary-color);font-size:.875rem}
+.widget-steps {padding-inline-start:24px}
+.widget-steps li {padding:2px 0 16px}
+.widgets h3 {margin:8px 0}
+.widgets pre {
+  padding:12px;border:1px solid var(--divider-color);border-radius:8px;
+  background:var(--page-background);overflow:auto;
+}
+.widget-builder {border-top:1px solid var(--divider-color);padding-top:12px}
+.widget-builder .field {margin:10px 0}
+.widget-builder .actions {margin-top:12px}

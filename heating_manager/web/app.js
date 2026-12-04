@@ -1,4 +1,5 @@
 import {updateView} from './heating-manager.js'
+import {setupWidgets} from './widget-setup.js'
 import {entityFields} from './entity-fields.js'
 import {setupCalibrationEditor} from './calibration-editor.js'
 import {setupZoneEditor} from './zone-editor.js'
@@ -25,6 +26,7 @@ const views = new Map()
 const entities = entityFields({get,request,ids:['climate-entities','temperature-entities','valve-entities','calibration-entities']})
 const renderZoneEditor = setupZoneEditor({get,request,update,entities})
 const renderCalibration = setupCalibrationEditor({get,request,update,entities})
+const renderWidgets = setupWidgets({get,request})
 
 async function request(path,body,signal) {
   const options = body === undefined ? {signal} : {
@@ -58,6 +60,7 @@ function render() {
   }
   renderZoneEditor(page === 'settings',state)
   renderCalibration(page === 'calibration',state)
+  renderWidgets(page === 'widgets',state)
   const disabled = !state || busy || !!connectionError
   get('backup').disabled = disabled
   get('import').disabled = disabled || state.automation.schedule || state.automation.calibration
@@ -165,7 +168,6 @@ dropZone.addEventListener('drop',event => {
 })
 
 get('migrate').addEventListener('click',() => void action('migrate',{},'Zaimportowano harmonogram, ustawienia i tryb.'))
-get('install').addEventListener('click',() => void action('install',{},'Zainstalowano pliki kart oraz integrację.'))
 get('backup').addEventListener('click',async () => {
   try {
     const config = await request('backup')

@@ -12,5 +12,6 @@ COPY *.mjs ./
 COPY web ./web
 COPY custom_components ./custom_components
 COPY --from=build /app/core.mjs ./
+COPY --from=build /app/node_modules/yaml ./node_modules/yaml
 COPY --from=build /app/web/heating-manager.js ./web/
 CMD ["node", "server.mjs"]

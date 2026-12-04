@@ -26,13 +26,12 @@ Open **Kalibracja** to configure each thermostat independently. Select its clima
 
 ## Dashboard cards
 
-In **Konfiguracja**, select **Zainstaluj pliki kart i integracji**. Add this top-level entry to `configuration.yaml`, then restart Home Assistant.
+Open **Widżety** in the app panel.
 
-```yaml
-heating_manager:
-```
-
-Add `/local/heating_manager/heating-manager.js` as a JavaScript module in the dashboard resources, then add cards using their types.
+1. Select **Zainstaluj karty i integrację** to copy the dashboard bundle and the custom integration to Home Assistant.
+2. Select **Dopisz do configuration.yaml** to add the commented `heating_manager:` entry. Restart Home Assistant to load the integration. The panel also provides the YAML for manual copying.
+3. Add the resource URL shown in **Dodaj zasób pulpitu** as a JavaScript module in the dashboard settings. After updates, replace the previous URL with the displayed one.
+4. Choose a card in **Skonfiguruj kartę**, preview it with your live data, and copy the generated YAML into a manual dashboard card.
 
 | Type | View |
 | --- | --- |

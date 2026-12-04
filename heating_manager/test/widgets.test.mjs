@@ -1,0 +1,88 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {chmod,mkdtemp,readFile,rm,stat,symlink,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {enableIntegrationConfig,integrationConfigStatus,integrationEntry} from '../integration-config.mjs'
+import {createApp} from '../server.mjs'
+
+test('adds the top-level entry once with a comment and preserves the exact existing YAML and permissions', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-yaml-'))
+  const file = join(temp,'configuration.yaml')
+  const original = [
+    '# Existing Home Assistant settings','default_config:','homeassistant:','  customize: !include customize.yaml',
+    'automation: !include automations.yaml','example:','  heating_manager: false',
+  ].join('\r\n')+'\r\n'
+  try {
+    await writeFile(file,original)
+    await chmod(file,0o640)
+    assert.deepEqual(await integrationConfigStatus(file),{configured:false})
+    assert.deepEqual(await enableIntegrationConfig(file),{configured:true,changed:true})
+    const after = original+'\r\n'+integrationEntry.replaceAll('\n','\r\n')+'\r\n'
+    assert.equal(await readFile(file,'utf8'),after)
+    assert.equal((await stat(file)).mode & 0o777,0o640)
+    assert.deepEqual(await enableIntegrationConfig(file),{configured:true,changed:false})
+    assert.equal(await readFile(file,'utf8'),after)
+  } finally {
+    await rm(temp,{recursive:true,force:true})
+  }
+})
+
+test('inserts before the YAML document terminator and rejects files requiring manual editing', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-yaml-'))
+  const file = join(temp,'configuration.yaml')
+  try {
+    const terminated = '---\ndefault_config:\n... # end\n'
+    await writeFile(file,terminated)
+    await enableIntegrationConfig(file)
+    assert.equal(await readFile(file,'utf8'),'---\ndefault_config:\n\n'+integrationEntry+'\n... # end\n')
+    for (const original of ['{default_config: null}\n','- item\n','default_config: [\n','---\nfoo: bar\n---\nqux: null\n']) {
+      await writeFile(file,original)
+      await assert.rejects(enableIntegrationConfig(file))
+      assert.equal(await readFile(file,'utf8'),original)
+    }
+    const original = 'heating_manager: {} # existing\n'
+    await writeFile(file,original)
+    const linked = join(temp,'linked.yaml')
+    await symlink(file,linked)
+    await assert.rejects(enableIntegrationConfig(linked),/zwykłym plikiem/)
+    assert.equal(await readFile(file,'utf8'),original)
+  } finally {
+    await rm(temp,{recursive:true,force:true})
+  }
+})
+
+test('widget endpoints synchronize files, provide the hashed resource and serialize concurrent YAML edits', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'heating-manager-widgets-'))
+  const server = createApp({}, {}, {configDirectory:temp,ingress:'127.0.0.1'})
+  try {
+    await writeFile(join(temp,'configuration.yaml'),'default_config:\n')
+    await new Promise((resolve,reject) => {
+      server.once('error',reject)
+      server.listen(0,'127.0.0.1',resolve)
+    })
+    const url = 'http://127.0.0.1:'+server.address().port+'/api/cards/'
+    const request = async (path,options) => {
+      const result = await fetch(url+path,options)
+      assert.equal(result.status,200)
+      return result.json()
+    }
+    const post = {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}
+    const missing = await request('status')
+    assert.equal(missing.state,'missing')
+    assert.match(missing.resource,/^\/local\/heating_manager\/heating-manager\.js\?v=[a-f0-9]{12}$/)
+    assert.deepEqual(await request('install',post),{...missing,state:'current'})
+    await writeFile(join(temp,'custom_components','heating_manager','__init__.py'),'old')
+    assert.equal((await request('status')).state,'outdated')
+    await request('install',post)
+    assert.equal((await request('status')).state,'current')
+    const results = await Promise.all([request('integration-config',post),request('integration-config',post)])
+    assert.equal(results.filter(result => result.changed).length,1)
+    assert.ok(results.every(result => result.configured && result.entry === integrationEntry))
+    assert.equal((await request('integration-config')).configured,true)
+  } finally {
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+    await rm(temp,{recursive:true,force:true})
+  }
+})

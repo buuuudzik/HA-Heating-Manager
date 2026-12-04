@@ -1,9 +1,11 @@
 import {createServer} from 'node:http'
-import {chmod,copyFile,lstat,mkdir,readFile,unlink} from 'node:fs/promises'
+import {chmod,lstat,mkdir,readFile,stat,unlink} from 'node:fs/promises'
 import {join,dirname} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {createHomeAssistant} from './home-assistant.mjs'
 import {createRuntime} from './runtime.mjs'
+import {enableIntegrationConfig,integrationConfigStatus,integrationEntry} from './integration-config.mjs'
+import {installWidgets,widgetStatus} from './widget-files.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const home = '/homeassistant'
@@ -13,6 +15,7 @@ const web = new Map([
   ['/calibration-editor.js',['calibration-editor.js','application/javascript']],
   ['/entity-fields.js',['entity-fields.js','application/javascript']],
   ['/zone-editor.js',['zone-editor.js','application/javascript']],
+  ['/widget-setup.js',['widget-setup.js','application/javascript']],
   ['/style.css',['style.css','text/css']],
   ['/heating-manager.js',['heating-manager.js','application/javascript']],
 ])
@@ -30,17 +33,6 @@ async function body(request) {
     buffers.push(buffer)
   }
   return JSON.parse(Buffer.concat(buffers))
-}
-
-async function install() {
-  const cards = join(home,'www','heating_manager')
-  const integration = join(home,'custom_components','heating_manager')
-  await mkdir(cards,{recursive:true})
-  await mkdir(integration,{recursive:true})
-  await copyFile(join(root,'web','heating-manager.js'),join(cards,'heating-manager.js'))
-  for (const file of ['manifest.json','__init__.py']) {
-    await copyFile(join(root,'custom_components','heating_manager',file),join(integration,file))
-  }
 }
 
 function stream(runtime,response) {
@@ -64,7 +56,9 @@ function stream(runtime,response) {
   })
 }
 
-export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', dev = false} = {}) {
+export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', dev = false, configDirectory = home} = {}) {
+  const haConfiguration = join(configDirectory,'configuration.yaml')
+  let pendingConfiguration = Promise.resolve(), pendingInstall = Promise.resolve()
   return createServer(async (request,response) => {
     if (!local && request.socket.remoteAddress !== ingress) return json(response,403,{error:'Brak dostępu.'})
     const url = new URL(request.url,'http://localhost')
@@ -82,10 +76,27 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (!local && method === 'GET' && pathname === '/api/entities') return json(response,200,runtime.entityCatalog())
       if (!local && method === 'GET' && pathname === '/api/backup') return json(response,200,runtime.backup())
-      if (!local && method === 'POST' && pathname === '/api/install') {
+      if (!local && method === 'GET' && pathname === '/api/cards/status') {
+        return json(response,200,await widgetStatus(configDirectory))
+      }
+      if (!local && method === 'GET' && pathname === '/api/cards/integration-config') {
+        const status = dev ? {configured:false} : await integrationConfigStatus(haConfiguration)
+        return json(response,200,{...status,entry:integrationEntry,editable:!dev})
+      }
+      if (!local && method === 'POST' && ['/api/cards/install','/api/cards/integration-config'].includes(pathname)) {
         if (dev) throw new Error('Instalacja kart jest dostępna w dodatku HA.')
-        await install()
-        return json(response,200,{ok:true})
+        if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+          return json(response,415,{error:'Oczekiwano application/json.'})
+        }
+        await body(request)
+        if (pathname === '/api/cards/install') {
+          const install = pendingInstall.then(() => installWidgets(configDirectory))
+          pendingInstall = install.catch(() => {})
+          return json(response,200,await install)
+        }
+        const write = pendingConfiguration.then(() => enableIntegrationConfig(haConfiguration))
+        pendingConfiguration = write.catch(() => {})
+        return json(response,200,{...await write,entry:integrationEntry,editable:true})
       }
       if (!local && method === 'GET' && pathname.startsWith('/api/history/period/')) {
         const date = Date.parse(decodeURIComponent(pathname.slice('/api/history/period/'.length)))
@@ -153,6 +164,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     local = createApp(runtime,ha,{local:true})
     await listen(local,socket)
     await chmod(socket,0o600)
+    try {
+      if ((await stat(join(home,'www','heating_manager'))).isDirectory()) await installWidgets(home)
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('Heating Manager cards:',error.message)
+    }
   }
   await listen(http,8099,dev ? '127.0.0.1' : '0.0.0.0')
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async () => {

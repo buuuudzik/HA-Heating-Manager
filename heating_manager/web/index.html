@@ -34,6 +34,7 @@
       <button data-view="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
       <button data-view="calibration" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-calibration"></use></svg> Kalibracja</button>
       <button data-view="diagnostics" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
+      <button data-view="widgets" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Widżety</button>
       <button data-view="settings" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Konfiguracja</button>
     </nav>
     <p id="message" aria-live="polite" hidden></p>
@@ -96,6 +97,61 @@
           </div>
         </form>
         <div id="calibration-live"></div>
+      </div>
+    </section>
+    <section id="widgets" hidden>
+      <div class="settings widgets">
+        <h2>Widżety Home Assistant</h2>
+        <ol class="widget-steps">
+          <li><h3>Zainstaluj pliki</h3>
+            <p id="widget-files-status" role="status">Sprawdzanie plików kart…</p>
+            <div class="actions">
+              <button id="widget-install" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> <span>Zainstaluj karty i integrację</span></button>
+              <button id="widget-refresh" type="button">Sprawdź wersję kart</button>
+            </div>
+          </li>
+          <li><h3>Włącz integrację</h3>
+            <p id="widget-config-status" role="status">Sprawdzanie configuration.yaml…</p>
+            <div class="actions">
+              <button id="widget-configure" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Dopisz do configuration.yaml</button>
+              <button data-copy="widget-integration-yaml" type="button">Kopiuj wpis YAML</button>
+            </div>
+            <pre id="widget-integration-yaml">heating_manager:</pre>
+            <p>Po dodaniu wpisu i zainstalowaniu plików uruchom ponownie Home Assistant, aby załadować integrację.</p>
+          </li>
+          <li><h3>Dodaj zasób pulpitu</h3>
+            <p>Dodaj ten adres jako moduł JavaScript w zasobach pulpitu. Po aktualizacji zastąp poprzedni adres aktualnym.</p>
+            <pre id="widget-resource-yaml">- url: /local/heating_manager/heating-manager.js
+  type: module</pre>
+            <button data-copy="widget-resource-yaml" type="button">Kopiuj YAML zasobu</button>
+          </li>
+        </ol>
+        <section class="widget-builder" aria-labelledby="widget-builder-title">
+          <h3 id="widget-builder-title">Skonfiguruj kartę</h3>
+          <div class="field"><label for="widget-type">Rodzaj karty</label>
+            <select id="widget-type">
+              <option value="schedule">Harmonogram</option>
+              <option value="history">Historia temperatur</option>
+              <option value="diagnostics">Diagnostyka i kalibracja</option>
+            </select>
+          </div>
+          <div class="field"><label for="widget-title">Własny tytuł (opcjonalnie)</label>
+            <input id="widget-title" maxlength="100" aria-describedby="widget-title-help">
+            <small id="widget-title-help">Puste pole używa domyślnej nazwy karty.</small>
+          </div>
+          <label id="widget-white-option"><input id="widget-white" type="checkbox"> Białe tło harmonogramu</label>
+          <p>W edytorze pulpitu dodaj kartę ręcznie i wklej poniższy YAML.</p>
+          <pre id="widget-card-yaml">type: custom:heating-manager-schedule</pre>
+          <div class="actions">
+            <button data-copy="widget-card-yaml" type="button">Kopiuj YAML karty</button>
+            <button id="widget-preview-button" type="button" aria-expanded="false" aria-controls="widget-preview">Pokaż podgląd</button>
+          </div>
+          <p id="widget-copy-status" role="status" hidden></p>
+          <div id="widget-preview" hidden>
+            <p>Podgląd korzysta z danych aplikacji. Polecenia sterowania i zapisy są dostępne w zakładce Harmonogram oraz na zainstalowanej karcie.</p>
+            <div id="widget-preview-card"></div>
+          </div>
+        </section>
       </div>
     </section>
     <section id="settings" hidden>
@@ -197,14 +253,6 @@
           <span id="backup-drop-label">Lub upuść tutaj kopię Heating Manager (.json)</span>
           <input id="file" type="file" accept=".json,application/json" hidden>
         </div>
-        <h2>Karty pulpitu</h2>
-        <button id="install" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-cards"></use></svg> Zainstaluj pliki kart i integracji</button>
-        <p>Dodaj <code>heating_manager:</code> do głównego poziomu <code>configuration.yaml</code> i uruchom ponownie Home Assistant. Następnie dodaj zasób modułu <code>/local/heating_manager/heating-manager.js</code>.</p>
-        <ul>
-          <li><code>custom:heating-manager-schedule</code></li>
-          <li><code>custom:heating-manager-history</code></li>
-          <li><code>custom:heating-manager-diagnostics</code></li>
-        </ul>
       </div>
     </section>
   </main>
