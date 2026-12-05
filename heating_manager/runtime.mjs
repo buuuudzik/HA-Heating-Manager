@@ -66,7 +66,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
   function view() {
     const entities = Object.fromEntries([...relevant].filter(id => states[id]).map(id => [id,states[id]]))
     return {
-      connected,error,timeZone,unit,revision,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
+      connected,error,timeZone,unit,revision,widgetsAdminOnly:config.widgetsAdminOnly,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
       ...select(config,fields),scheduleTemplates:config.scheduleTemplates,heating,
       diagnostics, calibration:calibration.view(),calibrationError:calibration.failure(),
       serviceErrors:{...Object.fromEntries(writeErrors),...calibration.errors()},entities,hasMigration:!!config.migration,zoneCount:config.zones.length,
@@ -265,6 +265,9 @@ export async function createRuntime({ha,file,now = Date.now}) {
           if (!Array.isArray(body.devices) || typeof body.enabled !== 'boolean') throw new Error('Brak konfiguracji kalibracji.')
           next = parseBackup({...config,automation:{...config.automation,calibration:body.enabled},
             calibration:{settings:body.settings,zones:body.devices}})
+        } else if (operation === 'widget-access') {
+          if (typeof body.adminOnly !== 'boolean') throw new Error('Invalid dashboard access setting.')
+          next = {...config,widgetsAdminOnly:body.adminOnly}
         } else if (operation === 'automation') {
           next = parseBackup({...config,automation:body.automation})
         } else if (operation === 'import') {

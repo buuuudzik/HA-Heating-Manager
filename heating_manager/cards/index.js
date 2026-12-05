@@ -85,6 +85,29 @@ class HeatingDiagnostics extends LitElement {
 }
 customElements.define('heating-manager-diagnostics-view',HeatingDiagnostics)
 
+class HeatingReadOnly extends LitElement {
+  static properties = {hass:{}}
+  static styles = css`section {padding:16px} h2 {margin-top:0;font-size:1.15rem} li {margin:8px 0}`
+  setConfig(config) {this.config = config}
+  render() {
+    const zones = Object.values(this.hass.application.state.heating.zones)
+    return html`<ha-card><section>
+      <h2>${this.config?.title || t('Podgląd ogrzewania')}</h2>
+      <small>${t('Podgląd bez sterowania')}</small>
+      ${zones.length ? html`<ul>${zones.map(zone=>{
+        const climate = this.hass.states[zone.climate]
+        const sensor = this.hass.states[zone.temperatureSensor]
+        const unit = this.hass.config?.unit_system?.temperature ?? ''
+        const current = sensor ? Number(sensor.state) : climate?.attributes.current_temperature
+        const target = climate?.attributes.temperature
+        const temperature = value => Number.isFinite(value) ? `${value} ${unit}` : '—'
+        return html`<li><strong>${zone.name}</strong> · ${temperature(current)} → ${temperature(target)}</li>`
+      })}</ul>` : html`<p>${t('Brak dostępnych stref.')}</p>`}
+    </section></ha-card>`
+  }
+}
+customElements.define('heating-manager-read-only',HeatingReadOnly)
+
 function register(name, title, View) {
   class DashboardCard extends HTMLElement {
     setConfig(config) {
@@ -140,18 +163,19 @@ function register(name, title, View) {
     renderState() {
       if (!this.config || !this.managerHass) return
       useLanguage(resolveLanguage('auto',homeAssistantLanguage(this.managerHass)))
-      if (!this.state) {
+      if (!this.state || this.state.accessDenied) {
         this.view = null
         const status = document.createElement('ha-card')
         const message = document.createElement('p')
         message.style.padding = '0 16px'
-        message.textContent = t(this.failure) ?? t('Oczekiwanie na Heating Manager…')
+        message.textContent = this.state?.accessDenied ? t('Widżety tylko dla administratorów') : t(this.failure) ?? t('Oczekiwanie na Heating Manager…')
         status.append(message)
         this.replaceChildren(status)
         return
       }
-      if (!this.view) {
-        this.view = new View()
+      const CardView = this.state.limited && View !== TemperatureHistory ? HeatingReadOnly : View
+      if (!(this.view instanceof CardView)) {
+        this.view = new CardView()
         this.replaceChildren(this.view)
       }
       updateView(this.view,this.state,this.managerHass,(operation,body) =>

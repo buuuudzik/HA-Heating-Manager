@@ -2,7 +2,7 @@ export const modes = ['off', 'schedule', 'vacation', 'cozy']
 export const days = ['mon','tue','wed','thu','fri','sat','sun']
 export const fields = ['schedule','zoneSettings','suggestionSettings']
 export const defaults = {
-  format: 1, automation: {schedule:false, calibration:false}, mode:'off', zones:[],
+  format: 1, widgetsAdminOnly:false, automation: {schedule:false, calibration:false}, mode:'off', zones:[],
   scheduleTemplates: [], calibration: {zones:[], settings:{
     intervalMinutes:15, retryIntervalSeconds:60, maxAttempts:10, minOffset:-20, maxOffset:20, logging:false,
   }},
@@ -83,7 +83,7 @@ export function parseBackup(value) {
     !['schedule','calibration'].every(key => typeof value.automation[key] === 'boolean'))) {
     throw new Error('Nieprawidłowe przełączniki automatyki.')
   }
-  return {...defaults, zones, outdoorTemperature, migration, mode, scheduleTemplates,
+  return {...defaults, widgetsAdminOnly:value.widgetsAdminOnly === true, zones, outdoorTemperature, migration, mode, scheduleTemplates,
     automation:{...defaults.automation,...value.automation}, calibration:{zones:calibrationZones,settings},
     ...validateData(value)}
 }

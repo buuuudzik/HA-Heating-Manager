@@ -124,6 +124,8 @@ function render() {
   get('migrate').hidden = !state?.hasMigration
   get('migrate').disabled = get('import').disabled || !state?.connected
   get('scheduleEnabled').disabled = disabled || !state?.connected || !state.zoneCount
+  get('widgetsAdminOnly').disabled = disabled
+  get('widgetsAdminOnly').checked = !!state?.widgetsAdminOnly
   get('scheduleEnabled').checked = !!state?.automation.schedule
   for (const [name,view] of views) if (name !== page) view.remove()
   if (!state || !tags[page]) return
@@ -196,6 +198,9 @@ for (const button of document.querySelectorAll('[data-guide-target]')) {
 get('language-choice').addEventListener('change',event => {
   setPreference(event.target.value)
   render()
+})
+get('widgetsAdminOnly').addEventListener('change',event => {
+  void action('widget-access',{adminOnly:event.target.checked},t('Zapisano ustawienia sterowania.'))
 })
 get('scheduleEnabled').addEventListener('change',event => {
   void action('automation',{automation:{...state.automation,schedule:event.target.checked}},t('Zapisano ustawienia sterowania.'))

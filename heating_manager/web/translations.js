@@ -1,4 +1,8 @@
 export const en = {
+  'Widżety tylko dla administratorów':'Administrator-only dashboard cards',
+  'Podgląd ogrzewania':'Heating overview',
+  'Brak dostępnych stref.':'No readable heating zones.',
+  'Podgląd bez sterowania':'Read-only view',
   "O aplikacji Heating Manager": "About Heating Manager",
   "Wersja": "Version",
   "Planuje ogrzewanie w pomieszczeniach, kalibruje głowice i pokazuje historię temperatur.": "Schedules room heating, calibrates radiator valves and shows temperature history.",

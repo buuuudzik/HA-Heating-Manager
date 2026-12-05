@@ -6,9 +6,28 @@ import json
 import aiohttp
 import voluptuous as vol
 
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
+
+
+def restricted_view(message, user):
+    if message is None:
+        return None
+    if message.get("widgetsAdminOnly"):
+        return {"accessDenied": True}
+    zones = {}
+    for key, zone in (message.get("heating") or {}).get("zones", {}).items():
+        climate = zone.get("climate")
+        sensor = zone.get("temperatureSensor")
+        if not climate or not user.permissions.check_entity(climate, POLICY_READ):
+            continue
+        zones[key] = {"name": zone.get("name") or key, "climate": climate}
+        if sensor and user.permissions.check_entity(sensor, POLICY_READ):
+            zones[key]["temperatureSensor"] = sensor
+    return {"limited": True, "timeZone": message.get("timeZone"), "unit": message.get("unit"),
+            "heating": {"zones": zones}}
 
 
 async def async_setup(hass, config):
@@ -45,7 +64,6 @@ async def async_setup(hass, config):
                 broadcast(None)
                 await asyncio.sleep(2)
 
-    @websocket_api.require_admin
     @websocket_api.websocket_command({"type": "heating_manager/subscribe"})
     @callback
     def subscribe(hass, connection, msg):
@@ -53,7 +71,8 @@ async def async_setup(hass, config):
         message_id = msg["id"]
 
         def forward(message):
-            connection.send_message(websocket_api.event_message(message_id, message))
+            result = message if connection.user.is_admin else restricted_view(message, connection.user)
+            connection.send_message(websocket_api.event_message(message_id, result))
 
         def unsubscribe():
             nonlocal task, state

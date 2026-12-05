@@ -120,7 +120,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (method === 'POST' && pathname.startsWith('/api/')) {
         const operation = pathname.slice(5)
-        const allowed = local ? ['mode','data','zone-override'] : ['mode','data','zone-override','automation','import','migrate','configuration','calibration','helper']
+        const allowed = local ? ['mode','data','zone-override'] : ['mode','data','zone-override','automation','widget-access','import','migrate','configuration','calibration','helper']
         if (allowed.includes(operation)) {
           if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(response,415,{error:'Oczekiwano application/json.'})
