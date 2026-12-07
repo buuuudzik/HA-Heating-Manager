@@ -997,7 +997,22 @@ class HeatingSchedule extends LitElement {
     return typeof id === "string" ? this.hass?.states?.[id] : undefined;
   }
 
+  get canEditSchedule() {
+    return !this.hass.application.state.limited;
+  }
+
+  get canChangeMode() {
+    const state = this.hass.application.state;
+    return !state.limited || state.widgetActions?.mode === true;
+  }
+
+  canChangeZone(zone) {
+    const state = this.hass.application.state;
+    return !state.limited || state.widgetActions?.zones?.includes(zone);
+  }
+
   async setMode(mode) {
+    if (!this.canChangeMode) return;
     this.error = "";
     this.message = "";
     this.busy = true;
@@ -1014,6 +1029,7 @@ class HeatingSchedule extends LitElement {
   }
 
   async setZoneOverride(zone, action) {
+    if (!this.canChangeZone(zone)) return;
     this.error = "";
     this.message = "";
     this.busy = true;
@@ -1032,7 +1048,7 @@ class HeatingSchedule extends LitElement {
   }
 
   renderZoneOverride(zone, override, globalMode, collapsed) {
-    const canWrite = !this.busy && typeof this.hass.application.update === "function";
+    const canWrite = !this.busy && this.canChangeZone(zone) && typeof this.hass.application.update === "function";
     const until = override?.until == null ? null : new Intl.DateTimeFormat(language, {
       timeZone: this.hass.application.state.timeZone, dateStyle: "short", timeStyle: "short",
     }).format(override.until);
@@ -1056,6 +1072,7 @@ class HeatingSchedule extends LitElement {
   }
 
   startEdit(zone) {
+    if (!this.canEditSchedule) return;
     if (!["on", "off"].includes(this.helper?.state) || !validSchedule(this.schedule)) {
       this.error = t("Edycja wymaga połączenia z aplikacją i kompletnego harmonogramu.");
       this.requestUpdate();
@@ -1649,7 +1666,7 @@ class HeatingSchedule extends LitElement {
         <div class="zone-header">
             <div class="zone-title">
               <h3>${name}</h3>
-              ${!editing && !collapsed ? html`<button class="edit-icon" aria-label=${t("Edytuj harmonogram {{0}}", name)}
+              ${this.canEditSchedule && !editing && !collapsed ? html`<button class="edit-icon" aria-label=${t("Edytuj harmonogram {{0}}", name)}
                 title=${t("Edytuj harmonogram {{0}}", name)}
                 ?disabled=${!!this.draft || this.busy || !validSchedule(this.schedule) ||
                   !Object.hasOwn(this.schedule || {}, zone) || !helperAvailable}
@@ -2603,8 +2620,8 @@ class HeatingSchedule extends LitElement {
             </button>
           </div>
           <div class="card-content" ?hidden=${this.cardCollapsed}>
-          ${!this.hass.application.state.automation.schedule ? html`<p class="warning">Sterowanie ogrzewaniem jest wstrzymane. Możesz edytować i sprawdzać harmonogram.</p>` : ""}
-          ${this.centralSettings ? html`
+          ${!this.hass.application.state.automation.schedule ? html`<p class="warning">Sterowanie ogrzewaniem jest wstrzymane.</p>` : ""}
+          ${this.canEditSchedule && this.centralSettings ? html`
             <section class="editor central-settings" aria-label="Ustawienia centralne">
             <h3>Ustawienia centralne</h3>
             <small>Ustawienia są zapisywane w Heating Manager. Sugestie nie zmieniają trybu automatycznie.</small>
@@ -2646,19 +2663,19 @@ class HeatingSchedule extends LitElement {
                 aria-expanded=${String(this.centralAnalysis)} @click=${() => this.toggleCentralAnalysis()}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M 3 3 V 21 H 22 M 7 17 V 12 M 12 17 V 7 M 17 17 V 10"></path></svg>
               </button>
-              <button class="edit-icon" aria-label="Ustawienia centralne" title="Ustawienia centralne"
+              ${this.canEditSchedule ? html`<button class="edit-icon" aria-label="Ustawienia centralne" title="Ustawienia centralne"
                 aria-expanded=${String(this.centralSettings)} ?disabled=${this.busy}
                 @click=${() => this.toggleCentralSettings()}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M 10 2 H 14 L 14.5 4.1 L 16.2 4.8 L 18.1 3.7 L 20.3 5.9 L 19.2 7.8 L 19.9 9.5 L 22 10 V 14 L 19.9 14.5 L 19.2 16.2 L 20.3 18.1 L 18.1 20.3 L 16.2 19.2 L 14.5 19.9 L 14 22 H 10 L 9.5 19.9 L 7.8 19.2 L 5.9 20.3 L 3.7 18.1 L 4.8 16.2 L 4.1 14.5 L 2 14 V 10 L 4.1 9.5 L 4.8 7.8 L 3.7 5.9 L 5.9 3.7 L 7.8 4.8 L 9.5 4.1 Z"></path></svg>
-              </button>
+              </button>` : ""}
             </div>
           </div>
-          ${["on", "off"].includes(this.helper?.state) &&
+          ${this.canEditSchedule && ["on", "off"].includes(this.helper?.state) &&
             SUGGESTION_FIELDS().some(([key]) => !validSuggestion(this.helper?.attributes?.suggestionSettings?.[key])) ? html`
             <small class="warning" role="alert">Ustawienia sugestii są niepełne lub nieprawidłowe. Sprawdź ustawienia centralne.</small>` : ""}
           ${suggestion ? html`<div class="outdoor-warning" role="status">
             <span>${suggestion === "warm" ? t("Na zewnątrz jest ciepło. Czy wyłączyć ogrzewanie?") : t("Na zewnątrz jest zimno. Czy włączyć harmonogram ogrzewania?")}</span>
-            <button ?disabled=${this.busy} @click=${() => this.setMode(suggestion === "warm" ? "off" : "schedule")}>
+            <button ?disabled=${this.busy || !this.canChangeMode} @click=${() => this.setMode(suggestion === "warm" ? "off" : "schedule")}>
               ${suggestion === "warm" ? t("Wyłącz ogrzewanie") : t("Włącz harmonogram")}
             </button>
           </div>` : ""}
@@ -2667,7 +2684,7 @@ class HeatingSchedule extends LitElement {
             ${MODES().map(([key, label]) => html`
               <button class="mode-button mode-icon ${mode === key ? "active" : ""}"
                 aria-label=${label} title=${label} aria-pressed=${String(mode === key)}
-                ?disabled=${this.busy || !modeEntity || ["unknown", "unavailable"].includes(mode)}
+                ?disabled=${this.busy || !this.canChangeMode || !modeEntity || ["unknown", "unavailable"].includes(mode)}
                 @click=${() => this.setMode(key)}>${modeIcon(key)}<span>${label}</span></button>`)}
             ${!knownMode ? html`<span class="warning" role="status">${mode || t("nieznany")}</span>` : ""}
           </div>

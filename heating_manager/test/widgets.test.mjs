@@ -59,7 +59,7 @@ test('widget endpoints synchronize files, provide the hashed resource and serial
   const server = createApp({}, {async call(type) {
     assert.equal(type,'heating_manager/widget_info')
     if (!loaded) throw Object.assign(new Error('Unknown command'),{code:'unknown_command'})
-    return {accessVersion:1}
+    return {accessVersion:2}
   }}, {configDirectory:temp,ingress:'127.0.0.1'})
   try {
     await writeFile(join(temp,'configuration.yaml'),'default_config:\n')

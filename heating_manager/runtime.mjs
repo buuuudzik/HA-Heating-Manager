@@ -68,6 +68,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     return {
       connected,error,timeZone,unit,revision,widgetsAdminOnly:config.widgetsAdminOnly,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
       ...select(config,fields),scheduleTemplates:config.scheduleTemplates,heating,
+      widgetZones:config.zones.map(({key,name,climate,temperatureSensor})=>({key,name,climate,temperatureSensor})),
       diagnostics, calibration:calibration.view(),calibrationError:calibration.failure(),
       serviceErrors:{...Object.fromEntries(writeErrors),...calibration.errors()},entities,hasMigration:!!config.migration,zoneCount:config.zones.length,
     }

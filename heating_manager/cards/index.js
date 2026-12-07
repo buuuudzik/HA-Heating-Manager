@@ -175,7 +175,9 @@ function register(name, title, View) {
         this.replaceChildren(status)
         return
       }
-      const CardView = this.state.limited && View !== TemperatureHistory ? HeatingReadOnly : View
+      const restricted = this.state.limited && View !== TemperatureHistory &&
+        (View !== HeatingSchedule || !this.state.widgetActions)
+      const CardView = restricted ? HeatingReadOnly : View
       if (!(this.view instanceof CardView)) {
         this.view = new CardView()
         this.replaceChildren(this.view)
