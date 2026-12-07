@@ -16,7 +16,7 @@ export function setupWidgets({get,request}) {
   let shown = false, snapshot, previewTag, card
   let filesPending = false, configPending = false
 
-  const showFiles = ({state,resource}) => {
+  const showFiles = ({state,resource,coreState}) => {
     get('widget-files-status').textContent = {
       current:t('Pliki kart i integracji są aktualne.'),
       outdated:t('Pliki kart lub integracji wymagają aktualizacji.'),
@@ -25,6 +25,11 @@ export function setupWidgets({get,request}) {
     install.querySelector('span').textContent = {
       current:t('Zainstaluj ponownie'),outdated:t('Zaktualizuj karty i integrację'),missing:t('Zainstaluj karty i integrację'),
     }[state]
+    get('widget-core-status').textContent = state === 'current' ? {
+      current:t('Home Assistant Core obsługuje podgląd widżetów dla zwykłych kont.'),
+      restart:t('Sprawdź wpis heating_manager: i zrestartuj Home Assistant Core, aby wczytać integrację widżetów.'),
+      unknown:t('Nie udało się potwierdzić integracji widżetów w Home Assistant Core.'),
+    }[coreState] ?? '' : ''
     get('widget-resource-yaml').textContent = '- url: '+resource+'\n  type: module'
   }
 

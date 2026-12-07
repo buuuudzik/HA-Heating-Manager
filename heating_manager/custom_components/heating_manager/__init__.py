@@ -64,6 +64,11 @@ async def async_setup(hass, config):
                 broadcast(None)
                 await asyncio.sleep(2)
 
+    @websocket_api.websocket_command({"type": "heating_manager/widget_info"})
+    @callback
+    def widget_info(hass, connection, msg):
+        connection.send_result(msg["id"], {"accessVersion": 1})
+
     @websocket_api.websocket_command({"type": "heating_manager/subscribe"})
     @callback
     def subscribe(hass, connection, msg):
@@ -120,6 +125,7 @@ async def async_setup(hass, config):
             await asyncio.gather(task, return_exceptions=True)
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
+    websocket_api.async_register_command(hass, widget_info)
     websocket_api.async_register_command(hass, subscribe)
     websocket_api.async_register_command(hass, update)
     return True

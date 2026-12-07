@@ -1,11 +1,11 @@
 import {createServer} from 'node:http'
-import {chmod,lstat,mkdir,readFile,stat,unlink} from 'node:fs/promises'
+import {chmod,lstat,mkdir,readFile,unlink} from 'node:fs/promises'
 import {join,dirname} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {createHomeAssistant} from './home-assistant.mjs'
 import {createRuntime} from './runtime.mjs'
 import {enableIntegrationConfig,integrationConfigStatus,integrationEntry} from './integration-config.mjs'
-import {installWidgets,widgetStatus} from './widget-files.mjs'
+import {installWidgets,refreshInstalledWidgets,widgetStatus} from './widget-files.mjs'
 
 const appVersion = readFile(new URL('./config.yaml', import.meta.url), 'utf8')
   .then(config => config.match(/^version:\s*["']?([\w.+-]+)/m)?.[1] ?? null)
@@ -63,6 +63,7 @@ function stream(runtime,response) {
 }
 
 export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', dev = false, configDirectory = home} = {}) {
+  const probeWidgets = ha.call ? ()=>ha.call('heating_manager/widget_info') : undefined
   const haConfiguration = join(configDirectory,'configuration.yaml')
   let pendingConfiguration = Promise.resolve(), pendingInstall = Promise.resolve()
   return createServer(async (request,response) => {
@@ -84,7 +85,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       if (!local && method === 'GET' && pathname === '/api/entities') return json(response,200,runtime.entityCatalog())
       if (!local && method === 'GET' && pathname === '/api/backup') return json(response,200,runtime.backup())
       if (!local && method === 'GET' && pathname === '/api/cards/status') {
-        return json(response,200,await widgetStatus(configDirectory))
+        return json(response,200,await widgetStatus(configDirectory,probeWidgets))
       }
       if (!local && method === 'GET' && pathname === '/api/cards/integration-config') {
         const status = dev ? {configured:false} : await integrationConfigStatus(haConfiguration)
@@ -97,7 +98,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
         }
         await body(request)
         if (pathname === '/api/cards/install') {
-          const install = pendingInstall.then(() => installWidgets(configDirectory))
+          const install = pendingInstall.then(() => installWidgets(configDirectory,probeWidgets))
           pendingInstall = install.catch(() => {})
           return json(response,200,await install)
         }
@@ -172,7 +173,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await listen(local,socket)
     await chmod(socket,0o600)
     try {
-      if ((await stat(join(home,'www','heating_manager'))).isDirectory()) await installWidgets(home)
+      await refreshInstalledWidgets(home)
     } catch (error) {
       if (error.code !== 'ENOENT') console.warn('Heating Manager cards:',error.message)
     }

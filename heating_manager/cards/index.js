@@ -154,7 +154,9 @@ function register(name, title, View) {
       }).catch(error => {
         if (generation !== this.generation) return
         this.waiting = false
-        this.failure = error.message || 'Nie można połączyć się z integracją Heating Manager.'
+        this.failure = ['unauthorized','unknown_command'].includes(error.code)
+          ? 'Sprawdź wpis heating_manager: i zrestartuj Home Assistant Core, aby wczytać integrację widżetów.'
+          : error.message || 'Nie można połączyć się z integracją Heating Manager.'
         this.renderState()
         this.retry = setTimeout(() => {this.retry = null;this.start()},5000)
       })

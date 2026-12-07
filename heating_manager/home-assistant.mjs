@@ -92,7 +92,8 @@ export function createHomeAssistant({token, core = 'http://supervisor/core', Soc
             if (!handler) return
             handlers.delete(msg.id)
             if (msg.success) handler.resolve(msg.result)
-            else handler.reject(new Error('Home Assistant: ' + (msg.error?.message ?? 'błąd WebSocket')))
+            else handler.reject(Object.assign(new Error('Home Assistant: ' + (msg.error?.message ?? 'błąd WebSocket')),
+              {code:msg.error?.code}))
           } else if (msg.type === 'event') {
             if (live) event(msg.event)
             else if (buffer.length < 5000) buffer.push(msg.event)

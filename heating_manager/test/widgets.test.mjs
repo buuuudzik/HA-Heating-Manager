@@ -55,7 +55,12 @@ test('inserts before the YAML document terminator and rejects files requiring ma
 
 test('widget endpoints synchronize files, provide the hashed resource and serialize concurrent YAML edits', async () => {
   const temp = await mkdtemp(join(tmpdir(),'heating-manager-widgets-'))
-  const server = createApp({}, {}, {configDirectory:temp,ingress:'127.0.0.1'})
+  let loaded = false
+  const server = createApp({}, {async call(type) {
+    assert.equal(type,'heating_manager/widget_info')
+    if (!loaded) throw Object.assign(new Error('Unknown command'),{code:'unknown_command'})
+    return {accessVersion:1}
+  }}, {configDirectory:temp,ingress:'127.0.0.1'})
   try {
     await writeFile(join(temp,'configuration.yaml'),'default_config:\n')
     await new Promise((resolve,reject) => {
@@ -72,11 +77,13 @@ test('widget endpoints synchronize files, provide the hashed resource and serial
     const missing = await request('status')
     assert.equal(missing.state,'missing')
     assert.match(missing.resource,/^\/local\/heating_manager\/heating-manager\.js\?v=[a-f0-9]{12}$/)
-    assert.deepEqual(await request('install',post),{...missing,state:'current'})
+    assert.deepEqual(await request('install',post),{...missing,state:'current',coreState:'restart'})
     await writeFile(join(temp,'custom_components','heating_manager','__init__.py'),'old')
     assert.equal((await request('status')).state,'outdated')
     await request('install',post)
-    assert.equal((await request('status')).state,'current')
+    assert.equal((await request('status')).coreState,'restart')
+    loaded = true
+    assert.equal((await request('status')).coreState,'current')
     const results = await Promise.all([request('integration-config',post),request('integration-config',post)])
     assert.equal(results.filter(result => result.changed).length,1)
     assert.ok(results.every(result => result.configured && result.entry === integrationEntry))

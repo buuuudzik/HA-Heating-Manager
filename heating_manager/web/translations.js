@@ -1,4 +1,8 @@
 export const en = {
+  'Home Assistant Core obsługuje podgląd widżetów dla zwykłych kont.':'Home Assistant Core supports read-only widgets for standard accounts.',
+  'Sprawdź wpis heating_manager: i zrestartuj Home Assistant Core, aby wczytać integrację widżetów.':'Check the heating_manager: entry and restart Home Assistant Core to load the widget integration.',
+  'Nie udało się potwierdzić integracji widżetów w Home Assistant Core.':'Could not verify the widget integration running in Home Assistant Core.',
+
   'Widżety tylko dla administratorów':'Administrator-only dashboard cards',
   'Podgląd ogrzewania':'Heating overview',
   'Brak dostępnych stref.':'No readable heating zones.',

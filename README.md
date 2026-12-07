@@ -68,7 +68,7 @@ Open **Widgets** in the app panel.
 | `custom:heating-manager-history` | Daily and weekly temperature charts |
 | `custom:heating-manager-diagnostics` | Schedule decisions, calibration, and sensor health |
 
-Standard Home Assistant accounts can view readable heating zones and temperature history. The schedule and diagnostics cards show a read-only temperature overview on those accounts. Full configuration and diagnostics remain available to administrators. To restrict all cards, enable **Administrator-only dashboard cards** in Settings. Restart Home Assistant Core after the integration files are updated. Configure Recorder to retain the measurement entities for the desired chart ranges. Schedule evaluation uses the Home Assistant time zone.
+Standard Home Assistant accounts can view readable heating zones and temperature history. The schedule and diagnostics cards show a read-only temperature overview on those accounts. Full configuration and diagnostics remain available to administrators. To restrict all cards, enable **Administrator-only dashboard cards** in Settings. The Widgets tab verifies whether Home Assistant Core has loaded the integration that supports standard accounts. When it prompts you to load the integration, check the `heating_manager:` entry and restart Home Assistant Core. Configure Recorder to retain the measurement entities for the desired chart ranges. Schedule evaluation uses the Home Assistant time zone.
 
 ## Backups and configuration
 

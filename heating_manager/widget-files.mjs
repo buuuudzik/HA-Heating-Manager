@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto'
-import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises'
+import {mkdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -19,7 +19,7 @@ function paths(home) {
   ]
 }
 
-export async function widgetStatus(home) {
+export async function widgetStatus(home,probe) {
   const targets = await Promise.all(paths(home).map(async ({source,target}) => {
     const expected = await readFile(source)
     try {
@@ -32,10 +32,18 @@ export async function widgetStatus(home) {
   const state = targets.every(file => file.status === 'current') ? 'current'
     : targets.every(file => file.status === 'missing') ? 'missing' : 'outdated'
   const version = createHash('sha256').update(targets[0].expected).digest('hex').slice(0,12)
-  return {state,resource:resource+'?v='+version}
+  let coreState = 'unknown'
+  if (state === 'current' && probe) {
+    try {
+      coreState = (await probe()).accessVersion === 1 ? 'current' : 'restart'
+    } catch (error) {
+      if (error.code === 'unknown_command') coreState = 'restart'
+    }
+  }
+  return {state,coreState,resource:resource+'?v='+version}
 }
 
-export async function installWidgets(home) {
+export async function installWidgets(home,probe) {
   for (const {source,target} of paths(home).reverse()) {
     await mkdir(dirname(target),{recursive:true})
     const temporary = target+'.'+randomUUID()+'.tmp'
@@ -46,5 +54,17 @@ export async function installWidgets(home) {
       await rm(temporary,{force:true})
     }
   }
-  return widgetStatus(home)
+  return widgetStatus(home,probe)
+}
+
+
+export async function refreshInstalledWidgets(home) {
+  const installed = await Promise.all(paths(home).map(async ({target})=>{
+    try {return (await stat(target)).isFile()}
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      return false
+    }
+  }))
+  if (installed.some(Boolean)) await installWidgets(home)
 }
