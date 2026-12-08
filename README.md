@@ -55,6 +55,8 @@ Open **Calibration** to configure each thermostat independently. Select its clim
 
 ## Dashboard cards
 
+Reload the dashboard after an add-on update to load the latest installed card. If the resource URL ends in `?v=…`, replace it once with `/local/heating_manager/heating-manager.js`.
+
 Open **Widgets** in the app panel.
 
 1. Select **Install widgets and integration** to copy the dashboard bundle and the custom integration to Home Assistant.
