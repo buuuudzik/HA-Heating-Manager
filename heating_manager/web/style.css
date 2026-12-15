@@ -215,3 +215,21 @@ nav [data-view=guide] {min-inline-size:2.5rem;color:var(--green);font-weight:750
 .about-panel { margin-block-start: .85rem; }
 .about-panel > p { margin-block-start: .35rem; }
 .about-panel .coffee-link { margin-block-start: .65rem; }
+
+.demand-layout {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;align-items:start}
+.demand-layout:has(form[hidden]) {grid-template-columns:1fr}
+#demand-list {display:grid;gap:.7rem;margin:1rem 0;overflow-wrap:anywhere}
+#demand-list .actions {margin:.75rem 0 0}
+#demand-list time {font-variant-numeric:tabular-nums;color:var(--green)}
+#demand-form:not([hidden]),#demand-inputs {display:grid;gap:.85rem}
+#demand-form fieldset {margin:0;min-width:0;border:1px solid var(--line);border-radius:10px;padding:.85rem}
+#demand-form legend {font-weight:650}
+#demand-form small {display:block;margin-top:.65rem}
+.demand-pair,.demand-input {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:.65rem}
+.demand-input {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto}
+#demand-add {margin-top:.65rem}
+#demand-save,#demand-new {background:var(--active);color:var(--green)}
+#demand-remove {margin-inline-start:auto}
+#demand-message {margin-top:.7rem}
+@media(max-width:900px){.demand-layout {grid-template-columns:1fr}}
+@media(max-width:620px){.demand-pair,.demand-input {grid-template-columns:1fr}.demand-input button{justify-self:end}}

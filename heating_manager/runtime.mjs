@@ -1,3 +1,4 @@
+import {createDemand} from './demand.mjs'
 import {randomUUID} from 'node:crypto'
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises'
 import {dirname} from 'node:path'
@@ -12,10 +13,12 @@ const stateId = 'heating_manager.schedule'
 const select = (source, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(source,key)).map(key => [key,source[key]]))
 
 export async function createRuntime({ha,file,now = Date.now}) {
+  let savedDemand
   let config = structuredClone(defaults), context = new Map(), legacyCalibration = [], storedHeating, modeHistory = [], zoneOverrides = {}
   try {
     const saved = JSON.parse(await readFile(file,'utf8'))
     config = parseBackup(saved.config)
+    savedDemand = saved.demand
     context = new Map(saved.context)
     legacyCalibration = saved.calibration ?? []
     storedHeating = saved.heating
@@ -36,6 +39,11 @@ export async function createRuntime({ha,file,now = Date.now}) {
     return result
   }
 
+  const demand = createDemand({
+    ha,now,save,publish,saved:savedDemand,states:() => states,connected:() => connected,
+    heaters:() => config.heaters,enqueue:task => { void serialize(task).catch(console.error) },
+  })
+
   function index() {
     relevant.clear()
     if (config.outdoorTemperature) relevant.add(config.outdoorTemperature)
@@ -50,7 +58,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
   async function save(next = config) {
     await mkdir(dirname(file),{recursive:true})
     const temporary = file + '.tmp'
-    await writeFile(temporary,JSON.stringify({config:next,context:[...context],heating:storedHeating,modeHistory,zoneOverrides}),{mode:0o600})
+    await writeFile(temporary,JSON.stringify({config:next,demand:demand.stored(),context:[...context],heating:storedHeating,modeHistory,zoneOverrides}),{mode:0o600})
     await rename(temporary,file)
     lastSavedAt = now()
   }
@@ -66,7 +74,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
   function view() {
     const entities = Object.fromEntries([...relevant].filter(id => states[id]).map(id => [id,states[id]]))
     return {
-      connected,error,timeZone,unit,revision,widgetsAdminOnly:config.widgetsAdminOnly,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
+      heaters:config.heaters,heaterStatus:demand.view(),connected,error,timeZone,unit,revision,widgetsAdminOnly:config.widgetsAdminOnly,mode:config.mode,modeHistory,zoneOverrides:activeOverrides(),automation:config.automation,
       ...select(config,fields),scheduleTemplates:config.scheduleTemplates,heating,
       widgetZones:config.zones.map(({key,name,climate,temperatureSensor})=>({key,name,climate,temperatureSensor})),
       diagnostics, calibration:calibration.view(),calibrationError:calibration.failure(),
@@ -162,6 +170,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
       unit = haConfig?.unit_system?.temperature
       connected = true
       error = undefined
+      demand.reset()
       scheduleEvaluation()
       calibration.connection(true)
     },
@@ -173,6 +182,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
       if (next && states[id]?.last_updated > next.last_updated) return
       if (next) states[id] = next
       else delete states[id]
+      demand.event(id,next)
       if (relevant.has(id)) scheduleEvaluation()
       void calibration.refresh(id).catch(() => {})
     },
@@ -185,6 +195,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     },
   })
   const timer = setInterval(() => {
+    demand.poll()
     if (connected || Object.values(zoneOverrides).some(override => override.until !== null && override.until <= now())) scheduleEvaluation()
   }, 5000)
   timer.unref()
@@ -198,7 +209,7 @@ export async function createRuntime({ha,file,now = Date.now}) {
     },
     backup: () => structuredClone(config),
     entityCatalog: () => Object.values(states).filter(({entity_id}) =>
-      /^(climate|sensor|number|input_number)\./.test(entity_id)).map(({entity_id,attributes}) => ({
+      /^(climate|sensor|number|input_number|binary_sensor|button|input_button|event|switch|input_boolean)\./.test(entity_id)).map(({entity_id,attributes}) => ({
         id:entity_id,name:attributes?.friendly_name ?? entity_id,
         unit:attributes?.unit_of_measurement,deviceClass:attributes?.device_class,state:states[entity_id]?.state,
         currentTemperature:attributes?.current_temperature,setpoint:attributes?.temperature,
@@ -259,6 +270,9 @@ export async function createRuntime({ha,file,now = Date.now}) {
           next = {...config,mode:body.mode}
         } else if (operation === 'data') {
           next = {...config,...validateData(body.data)}
+        } else if (operation === 'heaters') {
+          if (!Array.isArray(body.heaters)) throw new Error('Nieprawidłowa lista grzejników.')
+          next = parseBackup({...config,heaters:body.heaters})
         } else if (operation === 'configuration') {
           if (!Array.isArray(body.zones)) throw new Error('Brak konfiguracji stref.')
           next = parseBackup({...config,zones:body.zones,outdoorTemperature:body.outdoorTemperature || undefined})
@@ -331,6 +345,8 @@ export async function createRuntime({ha,file,now = Date.now}) {
           writeErrors.clear()
         }
         revision = randomUUID()
+        if (reset || operation === 'heaters') await demand.configure()
+        if (operation === 'heaters') return publish()
         return scheduleChanged ? evaluate() : publish()
       }).then(async () => {
         await calibrationUpdate
@@ -338,9 +354,10 @@ export async function createRuntime({ha,file,now = Date.now}) {
       })
     },
     async stop() {
+      clearInterval(timer)
+      await serialize(demand.stop)
       disconnect()
       calibration.connection(false)
-      clearInterval(timer)
       await queue
       await calibration.stop()
       await save()

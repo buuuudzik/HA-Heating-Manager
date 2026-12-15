@@ -20,6 +20,7 @@ const web = new Map([
   ['/translations.js',['translations.js','application/javascript']],
   ['/calibration-editor.js',['calibration-editor.js','application/javascript']],
   ['/entity-fields.js',['entity-fields.js','application/javascript']],
+  ['/demand.js',['demand.js','application/javascript']],
   ['/zone-editor.js',['zone-editor.js','application/javascript']],
   ['/widget-setup.js',['widget-setup.js','application/javascript']],
   ['/style.css',['style.css','text/css']],
@@ -41,11 +42,17 @@ async function body(request) {
   return JSON.parse(Buffer.concat(buffers))
 }
 
-function stream(runtime,response) {
+function panelState(state,local) {
+  if (!local) return state
+  const {heaters,heaterStatus,...rest} = state
+  return rest
+}
+
+function stream(runtime,response,local) {
   response.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})
   let previous
   const send = state => {
-    const line = JSON.stringify(state)+'\n'
+    const line = JSON.stringify(panelState(state,local))+'\n'
     if (line === previous) return
     if (response.writableLength > 1024 * 1024) {
       response.destroy()
@@ -73,8 +80,8 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
     const {method} = request
     try {
       if (method === 'GET' && pathname === '/api/version') return json(response,200,{version:await appVersion})
-      if (method === 'GET' && pathname === '/api/live') return stream(runtime,response)
-      if (method === 'GET' && pathname === '/api/state') return json(response,200,runtime.view())
+      if (method === 'GET' && pathname === '/api/live') return stream(runtime,response,local)
+      if (method === 'GET' && pathname === '/api/state') return json(response,200,panelState(runtime.view(),local))
       if (!local && method === 'GET' && pathname === '/api/configuration') {
         return json(response,200,{revision:runtime.view().revision,config:runtime.backup()})
       }
@@ -121,14 +128,14 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (method === 'POST' && pathname.startsWith('/api/')) {
         const operation = pathname.slice(5)
-        const allowed = local ? ['mode','data','zone-override'] : ['mode','data','zone-override','automation','widget-access','import','migrate','configuration','calibration','helper']
+        const allowed = local ? ['mode','data','zone-override'] : ['mode','data','zone-override','automation','widget-access','import','migrate','configuration','calibration','heaters','helper']
         if (allowed.includes(operation)) {
           if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(response,415,{error:'Oczekiwano application/json.'})
           }
           const data = await body(request)
           return json(response,200,operation === 'helper'
-            ? await runtime.createHelper(data) : await runtime.mutate(operation,data))
+            ? await runtime.createHelper(data) : panelState(await runtime.mutate(operation,data),local))
         }
       }
       if (!local && method === 'GET' && web.has(pathname)) {

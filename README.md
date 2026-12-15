@@ -49,6 +49,16 @@ Open **Settings → Zones and entities** to set the outdoor sensor and edit zone
 
 In **Schedule**, open a room and choose **Force comfort · 4 h**, **Turn off · 24 h**, or **Turn off until resumed**. Forced comfort uses the room’s existing comfort rule: the higher of its comfort minimum and the scheduled temperature plus the configured boost. The override applies only to that room. **Return to global mode** clears it early, and timed overrides expire automatically. Global **Off** and pausing schedule automation take precedence. Overrides survive app restarts and are stored in the app’s runtime data.
 
+## On-demand heaters / Grzejniki na żądanie
+
+**On demand** controls each heater independently of the room schedule, even in Off mode. Assign a unique `switch` or `input_boolean` output, set 1–1440 minutes and add one or more signals. ON restarts the full timer, ON/OFF also stops it on OFF, and every update restarts it even on OFF. Choose the last option for buttons. A configured temperature sensor blocks and stops heating at or above the cutoff or when its reading is missing. A fresh signal is required after the block clears. Disabling or deleting a heater stops its timer and requests OFF. The backup includes settings, not live timers.
+
+**Na żądanie** działa niezależnie od harmonogramu, również w trybie Wyłączone. Dla suszarki ustaw np. wyjście `switch.lazienka`, czas 30 min, czujkę w trybie ON oraz przycisk w trybie każdej aktualizacji. Każdy sygnał startu odlicza pełne 30 minut od nowa. W trybie ON/OFF sygnał OFF kończy grzanie, a w trybie każdej aktualizacji także OFF uruchamia licznik. Temperatura równa progowi lub wyższa oraz brak odczytu skonfigurowanego czujnika zatrzymują grzanie. Po odblokowaniu potrzebny jest nowy sygnał. Dezaktywacja lub usunięcie zatrzymuje licznik i zleca wyłączenie. Kopia zawiera ustawienia bez bieżących odliczań.
+
+State changes arrive over WebSocket. The app checks enabled inputs every five seconds for identical reports when HA exposes a newer `last_reported` timestamp. Regular reports can keep extending heating. While Home Assistant is disconnected the app cannot switch off a relay. Overdue stops are retried on reconnection.
+
+Zmiany stanu przychodzą przez WebSocket. Co 5 sekund aplikacja sprawdza powtarzane raporty aktywnych wejść, jeśli HA udostępnia nowszy znacznik `last_reported`. Regularne raporty mogą stale wydłużać grzanie. W czasie przerwy w połączeniu z HA aplikacja nie może wyłączyć przekaźnika. Po odzyskaniu połączenia ponawia zaległe wyłączenia.
+
 ## Calibration
 
 Open **Calibration** to configure each thermostat independently. Select its climate entity, room reference sensor, and numeric correction entity provided by the device integration. Multiple thermostats can share a zone and reference sensor. You can leave a thermostat out of the list or disable only its entry. The calibration worker runs in a separate process with its own event handling, retry state, and global switch. Existing calibration entries from a previous app version or backup stay enabled unless they were explicitly disabled.

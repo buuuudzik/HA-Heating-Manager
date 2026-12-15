@@ -37,6 +37,7 @@
       </div>
       <nav aria-label="Widoki Heating Manager">
         <button data-view="schedule" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-schedule"></use></svg> Harmonogram</button>
+        <button data-view="demand"><svg class="icon" aria-hidden="true"><use href="#icon-clock"></use></svg> Na żądanie</button>
         <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg> Historia temperatur</button>
         <button data-view="calibration"><svg class="icon" aria-hidden="true"><use href="#icon-calibration"></use></svg> Kalibracja</button>
         <button data-view="diagnostics"><svg class="icon" aria-hidden="true"><use href="#icon-diagnostics"></use></svg> Diagnostyka</button>
@@ -51,6 +52,10 @@
   <div class="overview-bar">
     <div class="overview">
       <h1 id="page-title">Sterowanie ogrzewaniem</h1>
+      <div class="overview-status" id="overview-demand" hidden>
+        <span class="pill" id="overview-enabled"></span>
+        <span class="pill" id="overview-running"></span>
+      </div>
       <div class="overview-status" id="overview-status" hidden>
         <span class="pill" id="overview-automation"></span>
         <span class="pill" id="overview-mode"></span>
@@ -62,6 +67,48 @@
   <main id="main-view" aria-labelledby="page-title">
     <p id="message" aria-live="polite" hidden></p>
     <section id="schedule"></section>
+    <section id="demand" hidden>
+      <div class="demand-layout">
+        <div class="panel">
+          <h2>Moje grzejniki</h2>
+          <p>Każdy sygnał startu odlicza pełny czas od nowa. Grzejniki działają niezależnie od harmonogramu i trybu stref.</p>
+          <div id="demand-list"></div>
+          <button type="button" id="demand-new"><svg class="icon" aria-hidden="true"><use href="#icon-add"></use></svg> Dodaj grzejnik</button>
+        </div>
+        <form class="panel" id="demand-form" hidden>
+          <h2 id="demand-heading">Nowy grzejnik</h2>
+          <div class="demand-pair">
+            <label class="field">Nazwa grzejnika<input name="title" placeholder="Suszarka na ręczniki" required maxlength="100"></label>
+            <label class="field">Czas grzania (min)<input type="number" name="minutes" min="1" max="1440" step="1" required value="30"></label>
+          </div>
+          <label class="field">Wyjście grzejnika<input list="demand-outputs" name="output" required placeholder="switch.lazienka" autocomplete="off"></label>
+          <datalist id="demand-outputs"></datalist>
+          <label class="check"><input type="checkbox" name="enabled" checked> Aktywny grzejnik</label>
+          <fieldset>
+            <legend>Sygnały wejściowe</legend>
+            <div id="demand-inputs"></div>
+            <datalist id="demand-sources"></datalist>
+            <button type="button" id="demand-add">+ Dodaj sygnał</button>
+            <small>Dla czujki wybierz reakcję na ON lub ON/OFF. Dla przycisku wybierz każdą aktualizację. W tym trybie również OFF i powtarzane raporty przedłużają grzanie.</small>
+          </fieldset>
+          <fieldset>
+            <legend>Blokada temperaturowa</legend>
+            <div class="demand-pair">
+              <label class="field">Czujnik temperatury (opcjonalny)<input type="text" name="temperature" list="demand-temperatures" placeholder="sensor.outdoor_temperature" autocomplete="off"></label>
+              <datalist id="demand-temperatures"></datalist>
+              <label class="field">Wyłącz od (w jednostce czujnika)<input type="number" name="limit" step="any" placeholder="18"></label>
+            </div>
+            <small>Po osiągnięciu progu lub utracie odczytu grzejnik zostanie wyłączony. Po ustąpieniu blokady potrzebny jest nowy sygnał.</small>
+          </fieldset>
+          <div class="actions">
+            <button id="demand-save" type="submit">Zapisz grzejnik</button>
+            <button id="demand-cancel" type="button">Anuluj</button>
+            <button id="demand-remove" type="button">Usuń grzejnik</button>
+          </div>
+        </form>
+      </div>
+      <p role="status" id="demand-message"></p>
+    </section>
     <section id="history" hidden></section>
     <section id="diagnostics" hidden></section>
     <section id="calibration" hidden>

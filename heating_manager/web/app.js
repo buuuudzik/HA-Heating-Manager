@@ -1,3 +1,4 @@
+import {setupDemand} from './demand.js'
 import {t, language, localized, panelLanguage, preference, setPreference, useLanguage, staticTranslations} from './locale.js'
 import {updateView, setCardLanguage} from './heating-manager.js'
 import {setupWidgets} from './widget-setup.js'
@@ -28,7 +29,7 @@ const tags = {
   diagnostics:'heating-manager-diagnostics-view',
 }
 const titles = localized(() => ({
-  schedule:t('Sterowanie ogrzewaniem'),history:t('Historia temperatur'),calibration:t('Kalibracja głowic'),
+  demand:t('Grzejniki na żądanie'),schedule:t('Sterowanie ogrzewaniem'),history:t('Historia temperatur'),calibration:t('Kalibracja głowic'),
   diagnostics:t('Diagnostyka ogrzewania'),widgets:t('Widżety Home Assistant'),settings:t('Ustawienia ogrzewania'),guide:t('Przewodnik'),
 }))
 const modes = localized(() => ({off:t('Wyłączone'),schedule:t('Harmonogram'),vacation:t('Wyjazd'),cozy:t('Komfort')}))
@@ -41,6 +42,7 @@ const views = new Map()
 const entities = entityFields({get,request,ids:['climate-entities','temperature-entities','valve-entities','calibration-entities']})
 const renderZoneEditor = setupZoneEditor({get,request,update,entities})
 const renderCalibration = setupCalibrationEditor({get,request,update,entities})
+const renderDemand = setupDemand({get,request,update})
 const renderWidgets = setupWidgets({get,request})
 
 async function request(path,body,signal) {
@@ -86,7 +88,14 @@ function render() {
   get('connection-icon').querySelector('use').setAttribute('href',
     status === 'connected' ? '#icon-connected' : status === 'loading' ? '#icon-clock' : '#icon-alert')
   get('page-title').textContent = titles()[page]
-  get('overview-status').hidden = !state
+  get('overview-status').hidden = !state || page === 'demand'
+  get('overview-demand').hidden = !state || page !== 'demand'
+  if (state && page === 'demand') {
+    get('overview-enabled').textContent = t('Aktywne grzejniki · {{0}}',state.heaters.filter(h => h.enabled).length)
+    const running = state.heaterStatus.filter(h => h.until).length
+    get('overview-running').textContent = t('Odliczanie · {{0}}',running)
+    get('overview-running').dataset.active = String(running > 0)
+  }
   if (state) {
     get('overview-automation').textContent = state.automation.schedule ? t('Automatyka aktywna') : t('Automatyka wstrzymana')
     get('overview-automation').dataset.active = String(state.automation.schedule)
@@ -103,6 +112,7 @@ function render() {
   }
   renderZoneEditor(page === 'settings',state)
   renderCalibration(page === 'calibration',state)
+  renderDemand(page === 'demand',state)
   renderWidgets(page === 'widgets',state)
   const disabled = !state || busy || !!connectionError
   const active = []
