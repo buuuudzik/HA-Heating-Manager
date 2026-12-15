@@ -55,6 +55,14 @@ In **Schedule**, open a room and choose **Force comfort · 4 h**, **Turn off · 
 
 **Na żądanie** działa niezależnie od harmonogramu, również w trybie Wyłączone. Dla suszarki ustaw np. wyjście `switch.lazienka`, czas 30 min, czujkę w trybie ON oraz przycisk w trybie każdej aktualizacji. Każdy sygnał startu odlicza pełne 30 minut od nowa. W trybie ON/OFF sygnał OFF kończy grzanie, a w trybie każdej aktualizacji także OFF uruchamia licznik. Temperatura równa progowi lub wyższa oraz brak odczytu skonfigurowanego czujnika zatrzymują grzanie. Po odblokowaniu potrzebny jest nowy sygnał. Dezaktywacja lub usunięcie zatrzymuje licznik i zleca wyłączenie. Kopia zawiera ustawienia bez bieżących odliczań.
 
+**Threshold with hysteresis** accepts a numeric sensor and a separate time limit for that input. For example, start above 80% humidity and stop below 60% or after 120 minutes, whichever comes first. Equality keeps the previous state. Automatic start signals cannot extend a threshold cycle. Only a reading below the low threshold rearms it after timeout or early stop. A high reading in the initial snapshot is not a new crossing.
+
+**Próg z histerezą** ma osobny limit dla każdego wejścia liczbowego. Dla wilgotności wpisz 80 w polu **Włącz powyżej**, 60 w **Wyłącz poniżej** i 120 w **Limit (min)**. Wartość równa progowi nie przełącza grzejnika. Kolejne automatyczne sygnały startu nie wydłużają cyklu progowego. Po upływie limitu lub wcześniejszym wyłączeniu wskazanie musi spaść poniżej 60%, zanim ponowne przekroczenie 80% rozpocznie grzanie. Wysoki odczyt przy wczytaniu konfiguracji nie jest nowym przekroczeniem.
+
+Use **Restart timer** to run for the full configured duration again. **Turn off early** ends only this cycle. The next input can start another one.
+
+**Odlicz od nowa** przywraca pełny czas bez przerwy w grzaniu. **Wyłącz wcześniej** kończy tylko bieżący cykl. Kolejny sygnał może ponownie uruchomić grzejnik.
+
 State changes arrive over WebSocket. The app checks enabled inputs every five seconds for identical reports when HA exposes a newer `last_reported` timestamp. Regular reports can keep extending heating. While Home Assistant is disconnected the app cannot switch off a relay. Overdue stops are retried on reconnection.
 
 Zmiany stanu przychodzą przez WebSocket. Co 5 sekund aplikacja sprawdza powtarzane raporty aktywnych wejść, jeśli HA udostępnia nowszy znacznik `last_reported`. Regularne raporty mogą stale wydłużać grzanie. W czasie przerwy w połączeniu z HA aplikacja nie może wyłączyć przekaźnika. Po odzyskaniu połączenia ponawia zaległe wyłączenia.
@@ -76,9 +84,19 @@ Open **Widgets** in the app panel.
 
 | Type | View |
 | --- | --- |
+| `custom:heating-manager-demand` | One on-demand heater, remaining time, restart and early stop |
 | `custom:heating-manager-schedule` | Heating schedule editor, live setpoints, and analysis |
 | `custom:heating-manager-history` | Daily and weekly temperature charts |
 | `custom:heating-manager-diagnostics` | Schedule decisions, calibration, and sensor health |
+
+Choose **Widgets → On-demand heater** and select the output. The preview is read-only. Dashboard control requires read and control permissions on that output. After updating the integration, restart Home Assistant Core.
+
+Wybierz **Widżety → Grzejnik na żądanie**, wskaż grzejnik i skopiuj YAML. Podgląd nie steruje urządzeniem. Na dashboardzie potrzebne są uprawnienia odczytu i sterowania wyjściem. Po aktualizacji integracji zrestartuj Home Assistant Core.
+
+```yaml
+type: custom:heating-manager-demand
+output: switch.towel_warmer
+```
 
 Standard Home Assistant accounts can view the schedule and temperature charts for readable zones. A user can change a zone’s temporary heating mode if Home Assistant grants control of its thermostat. Changing the global mode requires access to control all configured thermostats. Schedule editing, sensor assignments and full diagnostics require an administrator. To restrict all cards, enable **Administrator-only dashboard cards** in Settings. After upgrading, use **Widgets** to get the current resource URL and check whether Home Assistant Core has loaded the integration. Configure Recorder to retain the measurement entities for the desired chart ranges. Schedule evaluation uses the Home Assistant time zone.
 

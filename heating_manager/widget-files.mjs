@@ -49,7 +49,7 @@ export async function widgetStatus(home,probe) {
   let coreState = 'unknown'
   if (state === 'current' && probe) {
     try {
-      coreState = (await probe()).accessVersion === 2 ? 'current' : 'restart'
+      coreState = (await probe()).accessVersion === 3 ? 'current' : 'restart'
     } catch (error) {
       if (error.code === 'unknown_command') coreState = 'restart'
     }

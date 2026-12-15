@@ -24,9 +24,14 @@ export function validateHeaters(heaters) {
     const seen = new Set()
     for (const input of inputs) {
       if (typeof input?.entity !== 'string' ||
-          !/^(binary_sensor|sensor|button|input_button|event|switch|input_boolean)\.[a-z0-9_]+$/.test(input.entity) ||
-          outputs.has(input.entity) || seen.has(input.entity) || !['on','both','update'].includes(input.mode)) {
+          !/^(binary_sensor|sensor|input_number|number|button|input_button|event|switch|input_boolean)\.[a-z0-9_]+$/.test(input.entity) ||
+          outputs.has(input.entity) || seen.has(input.entity) || !['on','both','update','threshold'].includes(input.mode)) {
         throw new Error('Sprawdź wejścia. Nie mogą się powtarzać ani sterować sobą nawzajem.')
+      }
+      if (input.mode === 'threshold' && (!/^(sensor|input_number|number)\./.test(input.entity) ||
+          !Number.isFinite(input.high) || !Number.isFinite(input.low) || input.low >= input.high ||
+          !Number.isInteger(input.maxMinutes) || input.maxMinutes < 1 || input.maxMinutes > 1440)) {
+        throw new Error('Wybierz czujnik liczbowy, próg startu wyższy od progu zatrzymania i limit od 1 do 1440 minut.')
       }
       seen.add(input.entity)
     }
@@ -37,6 +42,13 @@ export function validateHeaters(heaters) {
 export function createDemand({ha,now,states,connected,heaters,save,enqueue,publish,saved = {}}) {
   const deadlines = new Map(Object.entries(saved).filter(([id,time]) => validOutput(id) && Number.isFinite(time)))
   const errors = new Map(), stamps = new Map(), checking = new Set()
+  // Keep the high latch after timeout or early stop. Only a low reading rearms it.
+  const latched = new Set(saved.latched ?? [])
+  const owners = new Map(saved.owners ?? [])
+  const thresholdKey = (h,input) => [h.output,input.entity,input.high,input.low].join(':')
+  function duration(h) {
+    return h.inputs.find(input => owners.get(h.output) === thresholdKey(h,input))?.maxMinutes ?? h.minutes
+  }
   const requested = new Map()
   const triggers = new Map(), diagnostics = new Map()
   // An older poll reply from one input must not undo a later OFF from another one.
@@ -52,12 +64,17 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
   }
 
   function view() {
-    return heaters().map(h => ({...h,blocked:block(h),until:deadlines.get(h.output) || null,
+    return heaters().map(h => ({...h,minutes:duration(h),blocked:block(h),until:deadlines.get(h.output) || null,
       stopping:deadlines.get(h.output) === 0,actual:states()[h.output]?.state,
       reading:states()[h.temperature]?.state,unit:states()[h.temperature]?.attributes?.unit_of_measurement,
-      signals:h.inputs.map(({entity}) => ({
-        entity,state:states()[entity]?.state,trigger:triggers.get(entity),
-        ...diagnostics.get(h.output)?.get(entity),
+      signals:h.inputs.map(input => ({
+        threshold:input.mode === 'threshold' ? {
+          high:input.high,low:input.low,minutes:input.maxMinutes,
+          waiting:latched.has(thresholdKey(h,input)) && owners.get(h.output) !== thresholdKey(h,input),
+          unit:states()[input.entity]?.attributes?.unit_of_measurement,
+        } : undefined,
+        entity:input.entity,state:states()[input.entity]?.state,trigger:triggers.get(input.entity),
+        ...diagnostics.get(h.output)?.get(input.entity),
       })),
       error:errors.get(h.output)}))
   }
@@ -70,15 +87,15 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
     wake.unref()
   }
 
-  async function reconcile(force = new Set()) {
+  async function reconcile(force = new Set(),dirty = false) {
     const changes = []
-    let dirty = false
     for (const [id,until] of deadlines) {
       const heater = heaters().find(h => h.output === id)
       if (until && (stopped || until <= now() || block(heater))) {
         deadlines.set(id,0)
         dirty = true
       }
+      if (!deadlines.get(id)) owners.delete(id)
       if (!connected()) continue
       const on = !!deadlines.get(id)
       const actual = states()[id]?.state
@@ -105,6 +122,7 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
         catch (error) {
           for (const {id,on} of changes) if (on) {
             deadlines.delete(id)
+            owners.delete(id)
             errors.set(id,error.message)
           }
           console.error(error)
@@ -129,19 +147,37 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
   function signal(id,state,at,pressed = false) {
     if (stopped || !connected()) return
     const affected = new Set()
+    let dirty = false
     for (const h of heaters()) {
       const input = h.inputs.find(item => item.entity === id)
       if (!input || at < lastSignal.get(h.output)) continue
-      const start = input.mode === 'update' || state === 'on'
-      const stop = input.mode === 'both' && state === 'off'
-      const valid = usable(state) || (pressed && state === 'unknown' && input.mode === 'update')
+      let start = input.mode === 'update' || state === 'on'
+      let stop = input.mode === 'both' && state === 'off'
+      let valid = usable(state) || (pressed && state === 'unknown' && input.mode === 'update')
+      if (input.mode === 'threshold') {
+        valid = usable(state) && Number.isFinite(Number(state))
+        const key = thresholdKey(h,input)
+        const high = latched.has(key)
+        if (valid && Number(state) > input.high && !high) {
+          latched.add(key)
+          dirty = true
+          start = true
+        } else if (valid && Number(state) < input.low && high) {
+          latched.delete(key)
+          dirty = true
+          stop = owners.get(h.output) === key
+        } else if (valid) continue
+      }
+      // A stream of motion or sensor reports must not stretch a bounded threshold cycle.
+      if (start && owners.has(h.output)) continue
       const result = !h.enabled ? 'disabled' : !valid ? 'invalid' : stop ? 'stop'
         : !start ? 'ignored' : block(h) || (deadlines.get(h.output) > now() ? 'restart' : 'start')
       if (result === 'stop') {
         deadlines.set(h.output,0)
       } else if (result === 'start' || result === 'restart') {
-        const until = at+h.minutes*60000
+        const until = at+(input.maxMinutes && input.mode === 'threshold' ? input.maxMinutes : h.minutes)*60000
         if (until <= now()) continue
+        if (input.mode === 'threshold') owners.set(h.output,thresholdKey(h,input))
         deadlines.set(h.output,until)
       }
       if (!diagnostics.has(h.output)) diagnostics.set(h.output,new Map())
@@ -150,7 +186,7 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
       lastSignal.set(h.output,at)
       affected.add(h.output)
     }
-    if (affected.size) return reconcile(affected)
+    if (affected.size || dirty) return reconcile(affected,dirty)
     publish()
   }
 
@@ -174,6 +210,41 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
     enqueue(() => epoch === generation && signal(id,next?.state,at,pressed))
   }
 
+  async function control(output,action) {
+    const heater = heaters().find(h => h.output === output)
+    if (stopped || !heater || !['restart','stop'].includes(action)) {
+      throw new Error('Nieprawidłowy grzejnik lub polecenie.')
+    }
+    const at = now()
+    if (action === 'restart') {
+      if (!connected()) throw new Error('Brak połączenia z Home Assistant')
+      if (block(heater)) throw new Error('Grzejnik jest nieaktywny lub zablokowany przez temperaturę.')
+      deadlines.set(output,at + duration(heater) * 60000)
+    } else {
+      deadlines.set(output,0)
+    }
+    lastSignal.set(output,at)
+    await reconcile(new Set([output]))
+  }
+
+  function syncThresholds() {
+    const keys = new Set()
+    for (const h of heaters()) for (const input of h.inputs) {
+      if (input.mode !== 'threshold') continue
+      const key = thresholdKey(h,input)
+      keys.add(key)
+      const raw = states()[input.entity]?.state
+      if (!usable(raw)) continue
+      // Snapshots establish the baseline, never start a cycle from an old high value.
+      if (Number(raw) > input.high) latched.add(key)
+      if (Number(raw) < input.low) latched.delete(key)
+    }
+    for (const key of latched) if (!keys.has(key)) latched.delete(key)
+    for (const [output,key] of owners) {
+      if (!latched.has(key)) deadlines.set(output,0)
+    }
+  }
+
   function baseline() {
     generation++
     stamps.clear()
@@ -192,7 +263,8 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
     if (stopped) return
     if (stamps.has(id)) {
       observe(id,next,true)
-    } else if (deadlines.has(id) || heaters().some(h => h.temperature === id || h.output === id)) {
+    }
+    if (deadlines.has(id) || heaters().some(h => h.temperature === id || h.output === id)) {
       const manualOff = next?.state === 'off' && deadlines.get(id) > 0
       if (manualOff) lastSignal.set(id,now())
       const blocked = heaters().filter(h => h.temperature === id && block(h)).map(h => h.output)
@@ -223,9 +295,10 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
   }
 
   return {
-    view,event,poll,stored:() => Object.fromEntries(deadlines),
-    configure() {baseline(); return reconcile()},
-    reset() {requested.clear(); baseline(); enqueue(() => reconcile())},
+    view,event,poll,control,
+    stored:() => ({...Object.fromEntries(deadlines),latched:[...latched],owners:[...owners]}),
+    configure() {baseline(); syncThresholds(); return reconcile()},
+    reset() {requested.clear(); baseline(); enqueue(() => {syncThresholds(); return reconcile()})},
     async stop() {stopped = true; clearTimeout(wake); await reconcile()},
   }
 }

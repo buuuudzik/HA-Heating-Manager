@@ -2,6 +2,7 @@ import {t} from './locale.js'
 import {updateView} from './heating-manager.js'
 
 const tags = {
+  demand:'heating-manager-demand-view',
   schedule:'heating-manager-heating-schedule-view',
   history:'heating-manager-temperature-history-view',
   diagnostics:'heating-manager-diagnostics-view',
@@ -94,9 +95,26 @@ export function setupWidgets({get,request}) {
     const title = get('widget-title').value.trim()
     const white = type === 'schedule' && get('widget-white').checked
     get('widget-white-option').hidden = type !== 'schedule'
-    const options = {...(title ? {title} : {}),...(white ? {white_background:true} : {})}
+    const demand = type === 'demand'
+    const picker = get('widget-heater')
+    get('widget-heater-field').hidden = !demand
+    if (demand) {
+      const heaters = snapshot?.heaters ?? []
+      const key = JSON.stringify(heaters.map(h => [h.name,h.output]))
+      if (picker.signature !== key) {
+        const previous = picker.value
+        picker.signature = key
+        picker.replaceChildren(...heaters.map(h => new Option(h.name+' · '+h.output,h.output)))
+        if (heaters.some(h => h.output === previous)) picker.value = previous
+      }
+    }
+    const output = demand ? picker.value : ''
+    const options = {...(demand ? {output,preview:true} : {}),...(title ? {title} : {}),...(white ? {white_background:true} : {})}
     get('widget-card-yaml').textContent = ['type: custom:heating-manager-'+type,
+      ...(output ? ['output: '+output] : []),
       ...(title ? ['title: '+JSON.stringify(title)] : []),...(white ? ['white_background: true'] : [])].join('\n')
+    if (demand && !output) get('widget-card-yaml').textContent = t('Najpierw dodaj grzejnik w zakładce Na żądanie.')
+    get('widget-card-yaml').closest('.widget-builder').querySelector('[data-copy="widget-card-yaml"]').disabled = demand && !output
     if (!shown || preview.hidden || !snapshot) return
     if (previewTag !== tags[type] || !card) {
       previewTag = tags[type]
@@ -109,7 +127,7 @@ export function setupWidgets({get,request}) {
     if (!card.isConnected) get('widget-preview-card').replaceChildren(card)
   }
 
-  for (const id of ['widget-type','widget-title','widget-white']) get(id).addEventListener('input',build)
+  for (const id of ['widget-type','widget-title','widget-white','widget-heater']) get(id).addEventListener('input',build)
   previewButton.addEventListener('click',() => {
     preview.hidden = !preview.hidden
     previewButton.setAttribute('aria-expanded',String(!preview.hidden))

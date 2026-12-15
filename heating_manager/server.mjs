@@ -45,6 +45,9 @@ async function body(request) {
 function panelState(state,local) {
   if (!local) return state
   const {heaters,heaterStatus,...rest} = state
+  // Only the socket bridge needs the dashboard projection. Never include input history.
+  rest.widgetHeaters = (heaterStatus ?? []).map(({output,name,minutes,actual,until,blocked,stopping,error}) =>
+    ({output,name,minutes,actual,until,blocked,stopping,failed:!!error}))
   return rest
 }
 
@@ -128,7 +131,7 @@ export function createApp(runtime,ha,{local = false, ingress = '172.30.32.2', de
       }
       if (method === 'POST' && pathname.startsWith('/api/')) {
         const operation = pathname.slice(5)
-        const allowed = local ? ['mode','data','zone-override'] : ['mode','data','zone-override','automation','widget-access','import','migrate','configuration','calibration','heaters','helper']
+        const allowed = local ? ['mode','data','zone-override','heater-timer'] : ['mode','data','zone-override','automation','widget-access','import','migrate','configuration','calibration','heaters','heater-timer','helper']
         if (allowed.includes(operation)) {
           if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
             return json(response,415,{error:'Oczekiwano application/json.'})

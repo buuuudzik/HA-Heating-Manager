@@ -22,6 +22,21 @@ def allowed_widget_actions(message, user):
     return {"mode": bool(zones) and len(controllable) == len(zones), "zones": controllable}
 
 
+def readable_heaters(message, user):
+    heaters = []
+    for heater in message.get("widgetHeaters") or []:
+        output = heater["output"]
+        if not user.permissions.check_entity(output, POLICY_READ):
+            continue
+        safe = {key: heater.get(key) for key in
+                ("name", "output", "minutes", "actual", "until", "stopping", "failed")}
+        safe["canControl"] = user.permissions.check_entity(output, POLICY_CONTROL)
+        # Do not expose the temperature, sensor or reason to restricted accounts.
+        safe["blocked"] = "blocked" if heater.get("blocked") else None
+        heaters.append(safe)
+    return heaters
+
+
 def restricted_view(message, user):
     if message is None:
         return None
@@ -54,6 +69,7 @@ def restricted_view(message, user):
     result = {key: message.get(key) for key in ("connected", "revision", "timeZone", "unit", "mode")}
     result.update(
         limited=True,
+        widgetHeaters=readable_heaters(message, user),
         widgetActions=allowed_widget_actions(message, user),
         heating={"zones": zones},
         automation={"schedule": (message.get("automation") or {}).get("schedule", False)},
@@ -108,7 +124,7 @@ async def async_setup(hass, config):
     @websocket_api.websocket_command({"type": "heating_manager/widget_info"})
     @callback
     def widget_info(hass, connection, msg):
-        connection.send_result(msg["id"], {"accessVersion": 2})
+        connection.send_result(msg["id"], {"accessVersion": 3})
 
     @websocket_api.websocket_command({"type": "heating_manager/subscribe"})
     @callback
@@ -137,7 +153,7 @@ async def async_setup(hass, config):
 
     @websocket_api.websocket_command({
         "type": "heating_manager/update",
-        vol.Required("operation"): vol.In(["mode", "data", "zone-override"]),
+        vol.Required("operation"): vol.In(["mode", "data", "zone-override", "heater-timer"]),
         vol.Required("body"): dict,
     })
     @websocket_api.async_response
@@ -145,7 +161,7 @@ async def async_setup(hass, config):
         operation = msg["operation"]
         user = connection.user
         body = msg["body"]
-        if not user.is_admin and operation not in ("mode", "zone-override"):
+        if not user.is_admin and operation not in ("mode", "zone-override", "heater-timer"):
             connection.send_error(msg["id"], "unauthorized", "Administrator access is required.")
             return
         try:
@@ -157,14 +173,21 @@ async def async_setup(hass, config):
                         response.raise_for_status()
                         current = await response.json()
                     allowed = allowed_widget_actions(current, user)
-                    permitted = allowed["mode"] if operation == "mode" else body.get("zone") in allowed["zones"]
+                    if operation == "heater-timer":
+                        permitted = any(
+                            heater["output"] == body.get("output") and heater["canControl"]
+                            for heater in readable_heaters(current, user)
+                        )
+                        keys = ("revision", "output", "action")
+                    else:
+                        permitted = allowed["mode"] if operation == "mode" else body.get("zone") in allowed["zones"]
+                        keys = ("revision", "mode") if operation == "mode" else ("revision", "zone", "action")
                     if current.get("widgetsAdminOnly") or not permitted:
                         connection.send_error(msg["id"], "unauthorized", "This heating action is not permitted.")
                         return
                     if body.get("revision") != current["revision"]:
                         connection.send_error(msg["id"], "update_failed", "Heating settings changed. Refresh and retry.")
                         return
-                    keys = ("revision", "mode") if operation == "mode" else ("revision", "zone", "action")
                     body = {key: body.get(key) for key in keys}
                 async with session.post(
                     f"http://localhost/api/{operation}", json=body

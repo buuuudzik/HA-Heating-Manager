@@ -239,6 +239,10 @@ export async function createRuntime({ha,file,now = Date.now}) {
       let calibrationUpdate
       return serialize(async () => {
         checkRevision(body?.revision)
+        if (operation === 'heater-timer') {
+          await demand.control(body.output,body.action)
+          return view()
+        }
         let next = config
         if (operation === 'zone-override') {
           const zone = config.zones.find(zone => zone.key === body.zone)

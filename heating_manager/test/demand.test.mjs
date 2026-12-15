@@ -214,3 +214,112 @@ test('RFBridge polling picks up missed presses, never replays a snapshot or a du
   f.demand.poll();await f.flush()
   assert.equal(f.status().until,null)
 })
+
+test('manual restart keeps the relay on, early stop permits the next signal',async t=>{
+  const f=fixture(t)
+  await f.flush()
+  f.heaters[0].minutes=120
+  await f.demand.control(towel.output,'restart')
+  f.advance(90*60000)
+  await f.demand.control(towel.output,'restart')
+  assert.equal(f.status().until,f.now()+120*60000)
+  assert.deepEqual(f.commands,['services/switch/turn_on'])
+  await f.demand.control(towel.output,'stop')
+  assert.equal(f.status().until,null)
+  assert.equal(f.heaters[0].enabled,true)
+  assert.equal(f.commands.at(-1),'services/switch/turn_off')
+  await f.event('binary_sensor.motion','on')
+  assert.equal(f.commands.at(-1),'services/switch/turn_on')
+})
+test('manual controls enforce configured outputs and cutoff, offline stops survive reconnect',async t=>{
+  const f=fixture(t)
+  await f.flush()
+  await assert.rejects(f.demand.control('switch.other','stop'))
+  await assert.rejects(f.demand.control(towel.output,'other'))
+  f.heaters[0].enabled=false
+  await assert.rejects(f.demand.control(towel.output,'restart'))
+  f.heaters[0].enabled=true
+  await f.event('sensor.outside','18')
+  await assert.rejects(f.demand.control(towel.output,'restart'))
+  await f.event('sensor.outside','unknown')
+  await assert.rejects(f.demand.control(towel.output,'restart'))
+  assert.deepEqual(f.commands,[])
+  await f.event('sensor.outside','10')
+  await f.demand.control(towel.output,'restart')
+  f.connect(false)
+  await f.demand.control(towel.output,'stop')
+  await assert.rejects(f.demand.control(towel.output,'restart'))
+  assert.equal(f.demand.stored()[towel.output],0)
+  f.connect(true)
+  f.demand.reset();await f.flush()
+  assert.equal(f.commands.at(-1),'services/switch/turn_off')
+})
+
+const humidity={entity:'sensor.humidity',mode:'threshold',high:80,low:60,maxMinutes:120}
+async function bathroom(t) {
+  const f=fixture(t)
+  await f.flush()
+  f.heaters[0].inputs.push(humidity)
+  f.states[humidity.entity]={state:'70'}
+  await f.demand.configure()
+  return f
+}
+test('humidity starts strictly above 80 and stops strictly below 60, without extending on reports',async t=>{
+  const f=await bathroom(t)
+  for(const s of ['unknown','unavailable','80','bad']) await f.event(humidity.entity,s)
+  assert.equal(f.commands.length,0)
+  await f.event(humidity.entity,'80.1')
+  const end=f.now()+7200000
+  assert.equal(f.status().until,end)
+  assert.equal(f.status().minutes,120)
+  f.advance(310000)
+  for(const s of ['90','80','70','60','unavailable']) {
+    await f.event(humidity.entity,s)
+    assert.equal(f.status().until,end)
+  }
+  await f.event(humidity.entity,'59.9')
+  assert.equal(f.status().until,null)
+  assert.deepEqual(f.commands,['services/switch/turn_on','services/switch/turn_off'])
+  await f.event('input_button.dry','press')
+  await f.event(humidity.entity,'44')
+  assert.equal(f.status().minutes,10)
+  assert.ok(f.status().until)
+})
+test('threshold caps automatic renewals and requires a low reading after timeout or early stop',async t=>{
+  const f=await bathroom(t)
+  await f.event(humidity.entity,'81')
+  f.advance(7199000)
+  await f.event('binary_sensor.motion','on')
+  f.advance(1100)
+  f.demand.poll();await f.flush()
+  assert.equal(f.status().until,null)
+  for(const s of ['85','70','90']) await f.event(humidity.entity,s)
+  assert.equal(f.commands.length,2)
+  await f.event(humidity.entity,'55')
+  await f.event(humidity.entity,'82')
+  assert.ok(f.status().until)
+  await f.demand.control(towel.output,'stop')
+  await f.event(humidity.entity,'89')
+  assert.equal(f.status().until,null)
+  assert.equal(f.status().signals.at(-1).threshold.waiting,true)
+})
+test('threshold cycle respects temperature lockout and catches low readings on reconnect',async t=>{
+  const f=await bathroom(t)
+  await f.event('sensor.outside','19')
+  await f.event(humidity.entity,'83')
+  assert.equal(f.commands.length,0)
+  await f.event('sensor.outside','11')
+  await f.event(humidity.entity,'55')
+  await f.event(humidity.entity,'81')
+  assert.ok(f.status().until)
+  f.states[humidity.entity]={state:'50'}
+  f.demand.reset();await f.flush()
+  assert.equal(f.commands.at(-1),'services/switch/turn_off')
+})
+test('threshold input validates numeric sensor, ordered limits and maximum time',()=>{
+  const check=input=>validateHeaters([{...towel,inputs:[input]}])
+  check(humidity)
+  for(const changes of [{high:60},{low:81},{high:null},{maxMinutes:0},{maxMinutes:1441},{entity:'button.test'}]) {
+    assert.throws(()=>check({...humidity,...changes}))
+  }
+})

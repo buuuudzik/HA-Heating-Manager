@@ -202,9 +202,14 @@
           <div class="field"><label for="widget-type">Rodzaj karty</label>
             <select id="widget-type">
               <option value="schedule">Harmonogram</option>
+              <option value="demand">Grzejnik na żądanie</option>
               <option value="history">Historia temperatur</option>
               <option value="diagnostics">Diagnostyka i kalibracja</option>
             </select>
+          </div>
+          <div class="field" id="widget-heater-field" hidden>
+            <label for="widget-heater">Grzejnik na żądanie</label>
+            <select id="widget-heater"></select>
           </div>
           <div class="field"><label for="widget-title">Własny tytuł (opcjonalnie)</label>
             <input id="widget-title" maxlength="100" aria-describedby="widget-title-help">

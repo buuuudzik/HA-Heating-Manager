@@ -59,7 +59,7 @@ test('widget endpoints synchronize files, provide the hashed resource and serial
   const server = createApp({}, {async call(type) {
     assert.equal(type,'heating_manager/widget_info')
     if (!loaded) throw Object.assign(new Error('Unknown command'),{code:'unknown_command'})
-    return {accessVersion:2}
+    return {accessVersion:3}
   }}, {configDirectory:temp,ingress:'127.0.0.1'})
   try {
     await writeFile(join(temp,'configuration.yaml'),'default_config:\n')
@@ -98,4 +98,25 @@ test('widget endpoints synchronize files, provide the hashed resource and serial
     await new Promise(resolve => server.close(resolve))
     await rm(temp,{recursive:true,force:true})
   }
+})
+
+test('dashboard timer endpoint forwards the selected output and hides heater input history',async t=>{
+  const state={revision:'r',heaters:[{inputs:['private']}],heaterStatus:[{
+    output:'switch.towel',name:'Bath',minutes:120,until:123,actual:'on',signals:['private'],temperature:'sensor.private',
+  }]}
+  const calls=[]
+  const server=createApp({view:()=>state,mutate:async (operation,data)=>{calls.push({operation,data});return state}}, {},{local:true})
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const url='http://127.0.0.1:'+server.address().port+'/api/'
+  const data={output:'switch.towel',action:'restart',revision:'r'}
+  const post={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}
+  for(const response of [await fetch(url+'state'),await fetch(url+'heater-timer',post)]) {
+    const view=await response.json()
+    assert.equal(view.widgetHeaters[0].output,data.output)
+    assert.equal(view.widgetHeaters[0].until,123)
+    assert.doesNotMatch(JSON.stringify(view),/private/)
+  }
+  assert.deepEqual(calls,[{operation:'heater-timer',data}])
+  assert.equal((await fetch(url+'heaters',post)).status,404)
 })

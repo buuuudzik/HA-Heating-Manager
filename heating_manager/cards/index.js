@@ -1,6 +1,7 @@
 import {LitElement,html as litHtml,css} from 'lit'
 import {t, localized, language, localizedTemplate, resolveLanguage, homeAssistantLanguage, useLanguage, diagnosticText} from '../web/locale.js'
 
+import {DemandCard} from './demand.js'
 import {HeatingSchedule} from './heating-schedule.js'
 import {TemperatureHistory} from './temperature-history.js'
 
@@ -175,7 +176,7 @@ function register(name, title, View) {
         this.replaceChildren(status)
         return
       }
-      const restricted = this.state.limited && View !== TemperatureHistory &&
+      const restricted = this.state.limited && View !== DemandCard && View !== TemperatureHistory &&
         (View !== HeatingSchedule || !this.state.widgetActions)
       const CardView = restricted ? HeatingReadOnly : View
       if (!(this.view instanceof CardView)) {
@@ -198,6 +199,7 @@ function register(name, title, View) {
     try {return t(title)} finally {useLanguage(previous)}
   }})
 }
+register('heating-manager-demand','Heating Manager · Grzejnik na żądanie',DemandCard)
 register('heating-manager-schedule','Heating Manager · Harmonogram',HeatingSchedule)
 register('heating-manager-history','Heating Manager · Historia temperatur',TemperatureHistory)
 register('heating-manager-diagnostics','Heating Manager · Diagnostyka i kalibracja',HeatingDiagnostics)

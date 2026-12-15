@@ -4,7 +4,7 @@ export function setupDemand({get,request,update}) {
   const form = get('demand-form'), list = get('demand-list'), rows = get('demand-inputs')
   const field = name => form.elements.namedItem(name)
   const message = text => { get('demand-message').textContent = text }
-  let state, editing, revision, visible = false, busy = false, signature, timer
+  let state, editing, revision, visible = false, busy = false, signature
   const element = (tag,text) => {
     const node = document.createElement(tag)
     node.textContent = text
@@ -16,7 +16,7 @@ export function setupDemand({get,request,update}) {
       const catalog = await request('entities')
       for (const [id,pattern] of [
         ['outputs',/^(switch|input_boolean)\./],
-        ['sources',/^(binary_sensor|sensor|button|input_button|event|switch|input_boolean)\./],
+        ['sources',/^(binary_sensor|sensor|number|input_number|button|input_button|event|switch|input_boolean)\./],
         ['temperatures',/^(sensor|input_number)\./],
       ]) {
         get('demand-'+id).replaceChildren(...catalog.filter(item => pattern.test(item.id))
@@ -35,12 +35,12 @@ export function setupDemand({get,request,update}) {
     source.value = input.entity ?? ''
     source.placeholder = 'binary_sensor.presence'
     const behavior = document.createElement('select')
-    for (const [mode,label] of [['on','ON → start'],['both','ON → start, OFF → stop'],['update','Każda aktualizacja → start']]) {
+    for (const [mode,label] of [['on','ON → start'],['both','ON → start, OFF → stop'],['update','Każda aktualizacja → start'],['threshold','Próg z histerezą']]) {
       behavior.add(new Option(t(label),mode))
     }
     behavior.value = input.mode ?? 'on'
     source.onchange = () => {
-      if (/^(button|input_button|event)\./.test(source.value)) behavior.value = 'update'
+      if (/^(button|input_button|event)\./.test(source.value)) { behavior.value = 'update'; behavior.onchange() }
     }
     for (const [title,control] of [['Encja wejściowa',source],['Reakcja',behavior]]) {
       const label = element('label',t(title))
@@ -56,6 +56,28 @@ export function setupDemand({get,request,update}) {
       else { source.value = ''; source.focus() }
     }
     row.append(remove)
+    const limits = element('div','')
+    limits.className = 'demand-limits'
+    for (const [key,label,initial] of [['high','Włącz powyżej',80],['low','Wyłącz poniżej',60],['maxMinutes','Limit (min)',120]]) {
+      const field = element('label',t(label))
+      field.className = 'field'
+      const number = document.createElement('input')
+      number.type = 'number'
+      number.name = key
+      number.value = input[key] ?? initial
+      number.required = true
+      number.step = 'any'
+      if (key === 'maxMinutes') Object.assign(number,{min:1,max:1440,step:1})
+      field.append(number)
+      limits.append(field)
+    }
+    limits.append(element('small',t('Progi w jednostce czujnika. Kolejne odczyty nie wydłużają limitu. Po zakończeniu wymagany jest spadek poniżej dolnego progu.')))
+    behavior.onchange = () => {
+      limits.hidden = behavior.value !== 'threshold'
+      for (const number of limits.querySelectorAll('input')) number.disabled = limits.hidden
+    }
+    behavior.onchange()
+    row.append(limits)
     rows.append(row)
   }
 
@@ -91,7 +113,7 @@ export function setupDemand({get,request,update}) {
       draw()
       message(t('Zapisano ustawienia grzejników.'))
     } catch (error) { message(error.message) }
-    finally { busy = false; get('demand-save').disabled = false }
+    finally { busy = false; get('demand-save').disabled = false; signature = undefined; draw() }
   }
 
   field('temperature').oninput = limitChanged
@@ -108,17 +130,31 @@ export function setupDemand({get,request,update}) {
     const value = name => field(name).value.trim()
     const heater = {
       name:value('title'),output:value('output'),enabled:field('enabled').checked,minutes:Number(value('minutes')),
-      inputs:[...rows.children].map(row => ({entity:row.querySelector('input').value.trim(),mode:row.querySelector('select').value})),
+      inputs:[...rows.children].map(row => ({
+        entity:row.querySelector('input').value.trim(),mode:row.querySelector('select').value,
+        ...Object.fromEntries([...row.querySelectorAll('input[type=number]:enabled')].map(n => [n.name,n.valueAsNumber])),
+      })),
       ...(value('temperature') ? {temperature:value('temperature'),limit:Number(value('limit'))} : {}),
     }
     const next = editing ? state.heaters.map(h => h.output === editing ? heater : h) : [...state.heaters,heater]
     void commit(next,revision)
   }
 
-  function countdown() {
-    for (const el of list.querySelectorAll('time')) {
-      const left = Math.max(0,Math.ceil((Number(el.dataset.until)-Date.now())/1000))
-      el.textContent = Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+  async function control(output,action) {
+    if (busy) return
+    busy = true
+    list.querySelectorAll('button').forEach(button => {button.disabled = true})
+    message('')
+    try {
+      state = await update('heater-timer',{output,action,revision:state.revision})
+      const status = state.heaterStatus.find(h => h.output === output)
+      message(status.error || (action === 'restart' ? t('Odliczanie rozpoczęte od nowa.')
+        : state.connected ? t('Zlecono wyłączenie grzejnika.') : t('Wyłączenie nastąpi po odzyskaniu połączenia.')))
+    } catch (error) { message(error.message) }
+    finally {
+      busy = false
+      signature = undefined
+      draw()
     }
   }
 
@@ -139,14 +175,21 @@ export function setupDemand({get,request,update}) {
       badge.dataset.active = String(!!h.until)
       const title = element('h3',h.name+' ')
       title.append(badge)
-      if (h.until) {
-        const clock = element('time','')
-        clock.dataset.until = h.until
-        title.append(' ',clock)
-      }
       item.append(title,element('small',h.output+' · '+(h.actual ?? '—')+' · '+h.minutes+' min'))
+      if (h.until) {
+        const bar = document.createElement('heating-manager-timer')
+        bar.until = h.until
+        bar.minutes = h.minutes
+        item.append(bar)
+      }
       if (h.temperature) item.append(element('small',h.temperature+' · '+(h.reading ?? '—')+' / '+h.limit+' '+(h.unit ?? '')))
       for (const signal of h.signals ?? []) {
+        if (signal.threshold) {
+          const {unit,high,low,minutes,waiting} = signal.threshold
+          item.append(element('small',[signal.entity,(signal.state ?? '—')+(unit ?? ''),'↑ '+high+' / ↓ '+low,
+            minutes+' min',waiting ? t('Oczekiwanie na spadek poniżej {{0}}',low) : ''].filter(Boolean).join(' · ')))
+          continue
+        }
         const outcomes = {
           start:'Uruchomiono odliczanie',restart:'Odliczanie od nowa',stop:'Zatrzymano odliczanie',
           warm:'Osiągnięty próg',missing:'Brak temperatury',disabled:'Nieaktywny',
@@ -162,22 +205,27 @@ export function setupDemand({get,request,update}) {
       const actions = element('div','')
       actions.className = 'actions'
       const change = element('button',t('Edytuj grzejnik'))
-      change.onclick = () => edit(h)
+      change.onclick = () => edit(state.heaters.find(row => row.output === h.output))
       const toggle = element('button',t(h.enabled ? 'Dezaktywuj' : 'Aktywuj'))
       toggle.onclick = () => {
         if (!form.hidden && !confirm(t('Porzucić niezapisane zmiany?'))) return
         void commit(state.heaters.map(row => row.output === h.output ? {...row,enabled:!h.enabled} : row),state.revision)
       }
-      actions.append(change,toggle)
+      const restart = element('button',t(h.until ? 'Odlicz od nowa' : 'Włącz na {{0}} min',h.minutes))
+      restart.className = 'demand-restart'
+      restart.disabled = busy || !state.connected || !!h.blocked || h.stopping
+      restart.onclick = () => control(h.output,'restart')
+      const stop = element('button',t('Wyłącz wcześniej'))
+      stop.disabled = busy || h.stopping || (!h.until && h.actual !== 'on')
+      stop.onclick = () => control(h.output,'stop')
+      actions.append(restart,stop,change,toggle)
       item.append(actions)
       list.append(item)
     }
-    countdown()
   }
 
   return (active,snapshot) => {
     if (!active || !snapshot) {
-      clearInterval(timer)
       visible = false
       return
     }
@@ -185,7 +233,6 @@ export function setupDemand({get,request,update}) {
     if (!visible) {
       visible = true
       void loadChoices()
-      timer = setInterval(countdown,1000)
       if (!state.heaters.length && form.hidden) edit()
     }
     draw()
