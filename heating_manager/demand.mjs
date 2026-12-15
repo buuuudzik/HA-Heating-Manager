@@ -2,6 +2,8 @@
 // Zero means that a stop still needs confirmation from Home Assistant.
 const usable = state => typeof state === 'string' && !!state.trim() && !['unknown','unavailable'].includes(state)
 const reported = state => Date.parse(state?.last_reported ?? state?.last_updated)
+// Some RF bridges keep the button state unknown and only change this attribute.
+const triggered = state => Date.parse(state?.attributes?.last_triggered)
 const validOutput = id => /^(switch|input_boolean)\.[a-z0-9_]+$/.test(id)
 
 export function validateHeaters(heaters) {
@@ -36,6 +38,7 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
   const deadlines = new Map(Object.entries(saved).filter(([id,time]) => validOutput(id) && Number.isFinite(time)))
   const errors = new Map(), stamps = new Map(), checking = new Set()
   const requested = new Map()
+  const triggers = new Map(), diagnostics = new Map()
   // An older poll reply from one input must not undo a later OFF from another one.
   const lastSignal = new Map()
   let wake, stopped = false, generation = 0
@@ -52,6 +55,10 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
     return heaters().map(h => ({...h,blocked:block(h),until:deadlines.get(h.output) || null,
       stopping:deadlines.get(h.output) === 0,actual:states()[h.output]?.state,
       reading:states()[h.temperature]?.state,unit:states()[h.temperature]?.attributes?.unit_of_measurement,
+      signals:h.inputs.map(({entity}) => ({
+        entity,state:states()[entity]?.state,trigger:triggers.get(entity),
+        ...diagnostics.get(h.output)?.get(entity),
+      })),
       error:errors.get(h.output)}))
   }
 
@@ -119,40 +126,72 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
     }
   }
 
-  function signal(id,state,at) {
-    if (stopped || !connected() || !usable(state)) return
+  function signal(id,state,at,pressed = false) {
+    if (stopped || !connected()) return
     const affected = new Set()
     for (const h of heaters()) {
       const input = h.inputs.find(item => item.entity === id)
-      if (!input || !h.enabled || at < lastSignal.get(h.output)) continue
-      if (input.mode === 'both' && state === 'off') {
+      if (!input || at < lastSignal.get(h.output)) continue
+      const start = input.mode === 'update' || state === 'on'
+      const stop = input.mode === 'both' && state === 'off'
+      const valid = usable(state) || (pressed && state === 'unknown' && input.mode === 'update')
+      const result = !h.enabled ? 'disabled' : !valid ? 'invalid' : stop ? 'stop'
+        : !start ? 'ignored' : block(h) || (deadlines.get(h.output) > now() ? 'restart' : 'start')
+      if (result === 'stop') {
         deadlines.set(h.output,0)
-      } else if ((input.mode === 'update' || state === 'on') && !block(h) && at+h.minutes*60000 > now()) {
-        deadlines.set(h.output,at+h.minutes*60000)
-      } else continue
+      } else if (result === 'start' || result === 'restart') {
+        const until = at+h.minutes*60000
+        if (until <= now()) continue
+        deadlines.set(h.output,until)
+      }
+      if (!diagnostics.has(h.output)) diagnostics.set(h.output,new Map())
+      diagnostics.get(h.output).set(id,{at,result})
+      if (!['start','stop','restart'].includes(result)) continue
       lastSignal.set(h.output,at)
       affected.add(h.output)
     }
     if (affected.size) return reconcile(affected)
+    publish()
+  }
+
+  function observe(id,next,live) {
+    const stamp = reported(next)
+    const previous = stamps.get(id)
+    const trigger = triggered(next)
+    const previousTrigger = triggers.get(id)
+    const pressed = Number.isFinite(trigger) && trigger > (previousTrigger ?? 0)
+    if (Number.isFinite(trigger) && trigger < previousTrigger) return
+    if (Number.isFinite(stamp) && stamp < previous) return
+    if (Number.isFinite(stamp)) stamps.set(id,stamp)
+    if (pressed) triggers.set(id,trigger)
+    // The first REST read of an entity absent from the snapshot is only a baseline.
+    if (!live && !Number.isFinite(previous) && previousTrigger === undefined) return
+    if (!pressed && !live && !(stamp > previous)) return
+    // An unchanged RF timestamp is not a new press, even if unrelated attributes changed.
+    if (next?.state === 'unknown' && previousTrigger !== undefined && !pressed) return
+    const at = live || !Number.isFinite(stamp) ? now() : Math.min(now(),stamp)
+    const epoch = generation
+    enqueue(() => epoch === generation && signal(id,next?.state,at,pressed))
   }
 
   function baseline() {
     generation++
     stamps.clear()
+    triggers.clear()
+    diagnostics.clear()
     lastSignal.clear()
     for (const h of heaters()) for (const {entity} of h.inputs) {
-      stamps.set(entity,Math.max(now(),reported(states()[entity]) || 0))
+      const initial = states()[entity]
+      stamps.set(entity,reported(initial))
+      const trigger = triggered(initial)
+      if (Number.isFinite(trigger)) triggers.set(entity,trigger)
     }
   }
 
   function event(id,next) {
     if (stopped) return
     if (stamps.has(id)) {
-      const stamp = reported(next)
-      if (Number.isFinite(stamp) && stamp < stamps.get(id)) return
-      if (Number.isFinite(stamp)) stamps.set(id,stamp)
-      const at = now(), epoch = generation
-      enqueue(() => epoch === generation && signal(id,next?.state,at))
+      observe(id,next,true)
     } else if (deadlines.has(id) || heaters().some(h => h.temperature === id || h.output === id)) {
       const manualOff = next?.state === 'off' && deadlines.get(id) > 0
       if (manualOff) lastSignal.set(id,now())
@@ -177,10 +216,7 @@ export function createDemand({ha,now,states,connected,heaters,save,enqueue,publi
       checking.add(id)
       void Promise.resolve().then(() => ha.request('states/'+id)).then(next => {
         if (epoch !== generation || !connected() || next?.entity_id !== id) return
-        const stamp = reported(next)
-        if (!(stamp > stamps.get(id))) return
-        stamps.set(id,stamp)
-        enqueue(() => epoch === generation && signal(id,next.state,Math.min(now(),stamp)))
+        observe(id,next,false)
       }).catch(() => {}).finally(() => checking.delete(id))
     }
     if (deadlines.size) enqueue(() => reconcile())

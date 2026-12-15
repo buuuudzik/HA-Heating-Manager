@@ -144,3 +144,73 @@ test('overdue persisted timers stop on reconnect without replaying old triggers'
   f.demand.poll();await f.flush()
   assert.deepEqual(f.commands,['services/switch/turn_off'])
 })
+
+test('RFBridge button with unknown state starts and restarts only on a new last_triggered',async t=>{
+  const f=fixture(t)
+  const id='button.rf_bridge'
+  const button=(stamp, state='unknown')=>({
+    entity_id:id,state,attributes:{last_triggered:new Date(stamp).toISOString()},
+    last_updated:new Date(f.now()-2000).toISOString(),
+  })
+  const press=async (stamp,state)=>{
+    f.states[id]=button(stamp,state)
+    f.demand.event(id,f.states[id])
+    await f.flush()
+  }
+  f.heaters[0].inputs=[{entity:id,mode:'update'}]
+  f.heaters[0].minutes=30
+  f.heaters[0].limit=15
+  const old=f.now()-60000
+  f.states[id]=button(old)
+  await f.demand.configure()
+  f.advance(1000)
+  await press(old)
+  assert.equal(f.commands.length,0)
+  const first=f.now()
+  await press(first)
+  assert.deepEqual(f.commands,['services/switch/turn_on'])
+  assert.equal(f.status().until,first+1800000)
+  assert.equal(f.status().signals[0].result,'start')
+  f.advance(12000)
+  await press(first)
+  assert.equal(f.status().until,first+1800000)
+  await press(f.now())
+  assert.equal(f.status().until,f.now()+1800000)
+  assert.equal(f.status().signals[0].result,'restart')
+  await f.event('sensor.outside','15')
+  f.advance(1000)
+  await press(f.now())
+  assert.equal(f.status().signals[0].result,'warm')
+  assert.equal(f.status().until,null)
+  await f.event('sensor.outside','12')
+  f.advance(1000)
+  await press(f.now(),'unavailable')
+  assert.equal(f.status().until,null)
+  assert.deepEqual(f.commands,['services/switch/turn_on','services/switch/turn_off'])
+})
+
+test('RFBridge polling picks up missed presses, never replays a snapshot or a duplicate',async t=>{
+  const f=fixture(t)
+  const id='button.rf_bridge'
+  f.heaters[0].inputs=[{entity:id,mode:'update'}]
+  const set=()=>{f.states[id]={entity_id:id,state:'unknown',attributes:{last_triggered:new Date(f.now()).toISOString()}}}
+  set()
+  f.demand.reset()
+  await f.flush()
+  f.demand.poll();await f.flush()
+  assert.equal(f.commands.length,0)
+  f.advance(2000)
+  set()
+  f.demand.poll();await f.flush()
+  const deadline=f.now()+600000
+  assert.equal(f.status().until,deadline)
+  f.advance(10000)
+  f.demand.event(id,f.states[id])
+  await f.flush()
+  assert.equal(f.status().until,deadline)
+  await f.event('switch.towel','off')
+  f.demand.reset()
+  await f.flush()
+  f.demand.poll();await f.flush()
+  assert.equal(f.status().until,null)
+})

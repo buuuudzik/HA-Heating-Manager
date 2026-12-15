@@ -146,6 +146,18 @@ export function setupDemand({get,request,update}) {
       }
       item.append(title,element('small',h.output+' · '+(h.actual ?? '—')+' · '+h.minutes+' min'))
       if (h.temperature) item.append(element('small',h.temperature+' · '+(h.reading ?? '—')+' / '+h.limit+' '+(h.unit ?? '')))
+      for (const signal of h.signals ?? []) {
+        const outcomes = {
+          start:'Uruchomiono odliczanie',restart:'Odliczanie od nowa',stop:'Zatrzymano odliczanie',
+          warm:'Osiągnięty próg',missing:'Brak temperatury',disabled:'Nieaktywny',
+          ignored:'Sygnał pominięty',invalid:'Stan niedostępny',
+        }
+        const stamp = signal.at ?? signal.trigger
+        const time = stamp ? new Date(stamp).toLocaleString(language) : ''
+        const label = signal.result ? t(outcomes[signal.result])
+          : signal.trigger ? t('Ostatnie naciśnięcie w HA') : t('Oczekiwanie na sygnał')
+        item.append(element('small',[signal.entity,signal.state ?? '—',time,label].filter(Boolean).join(' · ')))
+      }
       if (h.error) item.append(element('p',h.error))
       const actions = element('div','')
       actions.className = 'actions'

@@ -1,4 +1,10 @@
 export const en = {
+  'Uruchomiono odliczanie':'Timer started',
+  'Odliczanie od nowa':'Timer restarted',
+  'Zatrzymano odliczanie':'Timer stopped',
+  'Sygnał pominięty':'Signal ignored',
+  'Ostatnie naciśnięcie w HA':'Last press in HA',
+  'Oczekiwanie na sygnał':'Waiting for a signal',
   'Moje grzejniki':'My heaters',
   'Aktywne grzejniki · {{0}}':'Enabled heaters · {{0}}',
   'Odliczanie · {{0}}':'Running timers · {{0}}',
